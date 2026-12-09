@@ -56,7 +56,7 @@
     "@hapi/hapi": "^21.4.10",
     "@hapi/jwt": "^3.2.4",
     "@msimerson/hapi-openapi": "^18.0.3",
-    "@nictool/dns-resource-record": "^2.0.0",
+    "@nictool/dns-resource-record": "^2.0.1",
     "@nictool/validate": "^1.0.1",
     "joi": "^18.2.9",
     "mysql2": "^3.24.6",
