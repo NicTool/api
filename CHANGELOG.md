@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
+- feat: zone records store owner and name rdata in lowercase (RFC 4343); sql/upgrade/08 lowercases existing rows and lists duplicates
+- fix: zone record create, and a PUT that changes a record, refuse a duplicate of a live record in the zone (409)
+- fix(mysql): zone and zone record searches ignore case, as on json and toml
 - fix(json, toml): zone record create checks the record, and an unchanged PUT answers false, as on mysql
 - fix: zone record checks take an RRSIG with a type number or times in seconds
 - fix: zone record PUT checks the record when its rdata changes
