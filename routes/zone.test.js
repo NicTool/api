@@ -268,7 +268,7 @@ describe('zone routes', () => {
       const zone = 'gone.route.example.com'
       const res = await post({ ...assignedZone, zone, nameservers: [nsLow.id, nsGone.id, 4084] })
       assert.equal(res.statusCode, 400)
-      assert.equal(res.result.message, `nameserver 4084, ${nsGone.id} is deleted or does not exist`)
+      assert.equal(res.result.message, `nameservers 4084, ${nsGone.id} are deleted or do not exist`)
       assert.deepEqual(await Zone.get({ zone }), [])
     })
 

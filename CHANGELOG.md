@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
+- fix(nameserver): refuse to delete one a live zone uses #102
+- fix(zone): refuse deleted or missing nameservers #102
+
 ### [3.0.4] - 2026-12-20
 
 - change: ids are allocated by the store, never the caller #70
