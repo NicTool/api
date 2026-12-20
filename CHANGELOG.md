@@ -6,8 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
+### [3.0.4] - 2026-12-20
+
 - fix(mysql): the API loads on Node 26.14+; the group store no longer imports the user store
 - feat: zone records store owner and name rdata in lowercase (RFC 4343); sql/upgrade/08 lowercases existing rows and lists duplicates
+- fix: one live group per name under a parent, and one live username per group name (409)
 - fix: zone record create, and a PUT that changes a record, refuse a duplicate of a live record in the zone (409)
 - fix(mysql): zone and zone record searches ignore case, as on json and toml
 - fix(json, toml): zone record create checks the record, and an unchanged PUT answers false, as on mysql
@@ -145,3 +148,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 [3.0.0-alpha.13]: https://github.com/NicTool/api/releases/tag/v3.0.0-alpha.13
 [3.0.0-alpha.7]: https://github.com/NicTool/api/releases/tag/v3.0.0-alpha.7
 [3.0.0-alpha.8]: https://github.com/NicTool/api/releases/tag/v3.0.0-alpha.8
+[3.0.4]: https://github.com/NicTool/api/releases/tag/v3.0.4
