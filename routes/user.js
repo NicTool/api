@@ -4,6 +4,18 @@ import User from '../lib/user/index.js'
 import Credentials from '../lib/user/credentials.js'
 import { meta } from '../lib/util.js'
 
+const editorIsAdmin = (request) => User.isAdmin(request.auth.credentials.user.id)
+
+function refuseAdminChange(h) {
+  const message = 'only an admin can change is_admin'
+  return h.response({ statusCode: 403, error: 'Forbidden', message }).code(403)
+}
+
+async function hasAdminFlag(id) {
+  const users = [...(await User.get({ id })), ...(await User.get({ id, deleted: true }))]
+  return users.some((u) => u.is_admin)
+}
+
 function UserRoutes(server) {
   server.route([
     {
@@ -98,6 +110,8 @@ function UserRoutes(server) {
         tags: ['api'],
       },
       handler: async (request, h) => {
+        if (request.payload.is_admin && !(await editorIsAdmin(request))) return refuseAdminChange(h)
+
         const uid = await User.create(request.payload)
         if (!uid) {
           console.log(`POST /user oops`) // TODO
@@ -134,6 +148,12 @@ function UserRoutes(server) {
       handler: async (request, h) => {
         const id = parseInt(request.params.id, 10)
         const args = { ...request.payload, id }
+
+        if (args.is_admin !== undefined && !(await editorIsAdmin(request))) {
+          if (args.is_admin !== (await hasAdminFlag(id))) return refuseAdminChange(h)
+          // Writing it back could undo a concurrent change by an admin
+          delete args.is_admin
+        }
 
         // no salt passed: a password change always gets a fresh one
         if (args.password) {
