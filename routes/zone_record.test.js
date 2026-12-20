@@ -156,6 +156,20 @@ describe('zone_record routes', () => {
     createdZoneRecordIds.push(res.result.zone_record[0].id)
   })
 
+  it('POST /zone_record refuses a record already stored, in any case', async () => {
+    const twin = { ...testZoneRecord, owner: testZoneRecord.owner.toUpperCase() }
+    delete twin.id
+    const res = await server.inject({
+      method: 'POST',
+      url: '/zone_record',
+      headers: auth.headers,
+      payload: twin,
+    })
+
+    assert.equal(res.statusCode, 409)
+    assert.match(res.result.message, new RegExp(`zone record ${testZoneRecordId}`))
+  })
+
   it('GET /zone_record paginates and returns meta.pagination', async () => {
     const token = 'pgtest'
     for (let i = 0; i < 3; i++) {

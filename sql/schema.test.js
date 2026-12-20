@@ -309,6 +309,93 @@ describe('sql schema', () => {
     }
   })
 
+  it('lowercases record names, and lists live records that become twins', async () => {
+    const migration = await fs.readFile(path.join(sqlDir, 'upgrade', '08_lowercase_record_names.sql'), 'utf8')
+    const zone = `record-case-${Date.now()}.test`
+    const [z] = await conn.query('INSERT INTO nt_zone (nt_group_id, zone) VALUES (1, ?)', [zone])
+    const zid = z.insertId
+
+    // [type_id, name, address, priority, description] before, and name, address, description after
+    const rows = {
+      owner: [
+        [1, `WWW.${zone}.`, '192.0.2.1', null, 'Comment'],
+        [`www.${zone}.`, '192.0.2.1', 'Comment'],
+      ],
+      cname: [
+        [5, `alias.${zone}.`, 'Target.Example.', null, null],
+        [`alias.${zone}.`, 'target.example.', null],
+      ],
+      txt: [
+        [16, `txt.${zone}.`, 'Mixed Case', null, null],
+        [`txt.${zone}.`, 'Mixed Case', null],
+      ],
+      naptr: [
+        [35, `naptr.${zone}.`, 'U,E2U+sip,', null, '_SIP._udp.Example.'],
+        [`naptr.${zone}.`, 'U,E2U+sip,', '_sip._udp.example.'],
+      ],
+      ipseckeyName: [
+        [45, `gw.${zone}.`, 'GW.Example.', 3, null],
+        [`gw.${zone}.`, 'gw.example.', null],
+      ],
+      ipseckeyAddr: [
+        [45, `gw6.${zone}.`, '2001:DB8::1', 2, null],
+        [`gw6.${zone}.`, '2001:DB8::1', null],
+      ],
+      escaped: [
+        [1, `Esc\\065.${zone}.`, '192.0.2.2', null, null],
+        [`Esc\\065.${zone}.`, '192.0.2.2', null],
+      ],
+      nonAscii: [
+        [1, `Ünï.${zone}.`, '192.0.2.3', null, null],
+        [`Ünï.${zone}.`, '192.0.2.3', null],
+      ],
+      twin: [
+        [1, `www.${zone}.`, '192.0.2.1', null, null],
+        [`www.${zone}.`, '192.0.2.1', null],
+      ],
+    }
+    const ids = {}
+    for (const [key, [[type, name, address, priority, description]]] of Object.entries(rows)) {
+      const [r] = await conn.query(
+        'INSERT INTO nt_zone_record (nt_zone_id, name, ttl, type_id, address, priority, description) VALUES (?, ?, 60, ?, ?, ?, ?)',
+        [zid, name, type, address, priority, description],
+      )
+      ids[key] = r.insertId
+    }
+    const read = async () => {
+      const [found] = await conn.query(
+        'SELECT nt_zone_record_id, name, address, description FROM nt_zone_record WHERE nt_zone_id = ?',
+        [zid],
+      )
+      return Object.fromEntries(
+        Object.entries(ids).map(([k, id]) => {
+          const r = found.find((f) => f.nt_zone_record_id === id)
+          return [k, [r.name, r.address, r.description]]
+        }),
+      )
+    }
+
+    try {
+      const [results] = await conn.query(migration)
+      const after = await read()
+      assert.deepEqual(after, Object.fromEntries(Object.entries(rows).map(([k, [, want]]) => [k, want])))
+
+      const reported = results.find(Array.isArray).map((r) => r.nt_zone_record_id)
+      assert.deepEqual(
+        Object.entries(ids)
+          .filter(([, id]) => reported.includes(id))
+          .map(([k]) => k),
+        ['owner', 'twin'],
+        'a comment is not rdata',
+      )
+
+      await assert.doesNotReject(() => conn.query(migration), 'the migration is not re-runnable')
+      assert.deepEqual(await read(), after)
+    } finally {
+      await conn.query('DELETE FROM nt_zone WHERE nt_zone_id = ?', [zid])
+    }
+  })
+
   it('adds the v3 export types to an existing database, and again on a re-run', async () => {
     const migration = await fs.readFile(
       path.join(sqlDir, 'upgrade', '06_add_nameserver_export_types.sql'),
