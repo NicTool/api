@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
+- fix(group, user): permissions can be set
+- fix(group): a move takes the group's subgroups along
+- fix(group): refuse to move a group inside itself
+
 ### [3.0.5] - 2026-12-20
 
 - change(user): non-admins need the current password to set a new one #101

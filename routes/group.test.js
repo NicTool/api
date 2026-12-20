@@ -79,6 +79,34 @@ describe('group routes', () => {
     assert.equal(res.result.group[0].name, 'example3.com')
   })
 
+  it('POST and PUT /group set permissions', async () => {
+    const post = await server.inject({
+      method: 'POST',
+      url: '/group',
+      headers: auth.headers,
+      payload: { name: 'granted.example.com', parent_gid: groupCase.id, zone_create: true, usable_ns: [7] },
+    })
+    const [created] = post.result.group
+    try {
+      assert.equal(post.statusCode, 201)
+      assert.equal(created.permissions.zone.create, true)
+      assert.equal(created.permissions.zone.write, false)
+
+      const put = await server.inject({
+        method: 'PUT',
+        url: `/group/${created.id}`,
+        headers: auth.headers,
+        payload: { zone_create: false, zone_write: true },
+      })
+      assert.equal(put.statusCode, 200)
+      const { zone, nameserver } = put.result.group[0].permissions
+      assert.deepEqual([zone.create, zone.write], [false, true])
+      assert.deepEqual(nameserver.usable.map(Number), [7])
+    } finally {
+      await Group.destroy({ id: created.id })
+    }
+  })
+
   it('GET /group/{id}', async () => {
     const res = await server.inject({
       method: 'GET',

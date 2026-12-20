@@ -109,6 +109,22 @@ describe('user routes', () => {
     assert.equal(res.result.user[0].first_name, 'Updated')
   })
 
+  it('PUT /user/{id} sets permissions', async () => {
+    const put = (payload) =>
+      server.inject({ method: 'PUT', url: `/user/${userId2}`, headers: auth.headers, payload })
+
+    const granted = await put({ zone_create: true })
+    assert.equal(granted.statusCode, 200)
+    assert.equal(granted.result.user[0].permissions.zone.create, true)
+    assert.equal(granted.result.user[0].inherit_group_permissions, false)
+
+    assert.equal((await put({ usable_ns: [1] })).statusCode, 400)
+
+    const inheriting = await put({ inherit_group_permissions: true })
+    assert.equal(inheriting.statusCode, 200)
+    assert.equal(inheriting.result.user[0].permissions.zone.create, false)
+  })
+
   it('GET /user/{id}', async () => {
     const res = await server.inject({
       method: 'GET',
