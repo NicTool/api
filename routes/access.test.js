@@ -254,6 +254,21 @@ describe('writes', () => {
   })
 })
 
+describe('deleting a group', () => {
+  it('is refused while it holds anything, however it is asked', async () => {
+    for (const [method, payload] of [['DELETE'], ['PUT', { deleted: true }]]) {
+      const zones = await call(full, method, `/group/${child}`, payload)
+      assert.equal(zones.statusCode, 409, method)
+      assert.match(zones.result.error, /active zones/)
+      const held = await call(full, method, `/group/${powerful}`, payload)
+      assert.equal(held.statusCode, 409, method)
+      assert.match(held.result.error, /active users/)
+    }
+    assert.equal(await status(full, 'PUT', `/group/${empty}`, { deleted: true }), 200)
+    assert.equal(await status(full, 'PUT', `/group/${empty}`, { deleted: false }), 200)
+  })
+})
+
 describe('a deleted group', () => {
   it("ends its users' sessions", async () => {
     await Group.put({ id: powerful, deleted: true })
@@ -314,6 +329,32 @@ describe('reads', () => {
     ]) {
       assert.equal(seen[key], undefined, key)
     }
+  })
+
+  it('show nameserver keys and logins only with nameserver_write', async () => {
+    const settings = { transport: { type: 'axfr', tsigKey: 'acc-key' }, publisher: { type: 'none' } }
+    await Nameserver.put({ id: child, ...settings })
+    for (const [as, shown] of [
+      [full, true],
+      [none, false],
+    ]) {
+      for (const url of [`/nameserver/${child}`, '/nameserver']) {
+        const ns = (await call(as, 'GET', url)).result.nameserver.find((row) => row.id === child)
+        assert.equal(ns.transport !== undefined, shown, `${as.username} ${url}`)
+        assert.equal(ns.publisher !== undefined, shown, `${as.username} ${url}`)
+        assert.equal(ns.type, nameserverCase.type)
+      }
+    }
+
+    await User.put({ id: below.id, nameserver_create: true, nameserver_delete: true })
+    const created = await call(below, 'POST', '/nameserver', { ...newNameserver(child), ...settings })
+    const [made] = created.result.nameserver
+    const removed = await call(below, 'DELETE', `/nameserver/${made.id}`)
+    await Nameserver.destroy({ id: made.id })
+    await User.put({ id: below.id, inherit_group_permissions: true })
+    assert.deepEqual([created.statusCode, removed.statusCode], [201, 200])
+    assert.equal(made.transport, undefined)
+    assert.equal(removed.result.nameserver[0].transport, undefined)
   })
 
   it('answer for an object out of reach as for a missing one', async () => {

@@ -56,7 +56,7 @@ function NameserverRoutes(server) {
         access.requireCreate('nameserver', request.payload.gid)
         const id = await Nameserver.create(request.payload)
 
-        const nameservers = await Nameserver.get({ id })
+        const nameservers = access.visibleNameservers(await Nameserver.get({ id }))
 
         return h
           .response({
@@ -134,7 +134,7 @@ function NameserverRoutes(server) {
 
         return h
           .response({
-            nameserver: nameservers,
+            nameserver: access.visibleNameservers(nameservers),
             meta: {
               api: meta.api,
               msg: `I deleted that nameserver`,

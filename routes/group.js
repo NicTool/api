@@ -6,6 +6,21 @@ import Zone from '../lib/zone/index.js'
 import { meta } from '../lib/util.js'
 import { accessFor } from '../lib/access.js'
 
+async function stillHolds(id) {
+  const [zoneCount, userCount, subgroups] = await Promise.all([
+    Zone.count({ gid: id }),
+    User.count({ gid: id }),
+    Group.get({ parent_gid: id }),
+  ])
+  if (zoneCount > 0) return 'zones'
+  if (userCount > 0) return 'users'
+  if (subgroups.length > 0) return 'subgroups'
+}
+
+function refuseDelete(h, held) {
+  return h.response({ error: `Cannot delete group: active ${held} still exist.` }).code(409)
+}
+
 function GroupRoutes(server) {
   server.route([
     {
@@ -114,6 +129,8 @@ function GroupRoutes(server) {
         const id = parseInt(request.params.id, 10)
         const access = await accessFor(request)
         await access.requireGroupChange(id, request.payload ?? {})
+        const held = request.payload?.deleted ? await stillHolds(id) : undefined
+        if (held) return refuseDelete(h, held)
         await Group.put({ ...request.payload, id })
 
         const groups = await Group.get({ id })
@@ -158,20 +175,8 @@ function GroupRoutes(server) {
             .code(204)
         }
 
-        const [zoneCount, userCount, subgroups] = await Promise.all([
-          Zone.count({ gid: id }),
-          User.count({ gid: id }),
-          Group.get({ parent_gid: id }),
-        ])
-        if (zoneCount > 0) {
-          return h.response({ error: 'Cannot delete group: active zones still exist.' }).code(409)
-        }
-        if (userCount > 0) {
-          return h.response({ error: 'Cannot delete group: active users still exist.' }).code(409)
-        }
-        if (subgroups.length > 0) {
-          return h.response({ error: 'Cannot delete group: active subgroups still exist.' }).code(409)
-        }
+        const held = await stillHolds(id)
+        if (held) return refuseDelete(h, held)
 
         await Group.delete({ id: groups[0].id })
         delete groups[0].gid

@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - fix(group, user): permissions can be set
 - fix(group): a move takes the group's subgroups along
 - fix(group): refuse to move a group inside itself
+- fix(group): PUT can't delete a group that isn't empty
+- fix(nameserver): keys and logins are shown only with nameserver_write
 - fix(user): usable nameservers come from the group, as in NicTool 2
 - fix(mysql): users with their own permissions can be read
 
