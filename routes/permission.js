@@ -2,6 +2,7 @@ import validate from '@nictool/validate'
 
 import Permission from '../lib/permission/index.js'
 import { meta } from '../lib/util.js'
+import { accessFor } from '../lib/access.js'
 
 function PermissionRoutes(server) {
   server.route([
@@ -23,7 +24,9 @@ function PermissionRoutes(server) {
           id: parseInt(request.params.id, 10),
         }
 
-        const permission = await Permission.get(getArgs)
+        const access = await accessFor(request)
+        const found = await Permission.get(getArgs)
+        const permission = found && (await access.canReadPermission(found)) ? found : undefined
 
         return h
           .response({
@@ -49,7 +52,13 @@ function PermissionRoutes(server) {
         tags: ['api'],
       },
       handler: async (request, h) => {
-        const pid = await Permission.create(request.payload)
+        const payload = structuredClone(request.payload ?? {})
+        // v2 stores 0 for no user, so the store would take this for a group's permission
+        if (!payload.user?.id) delete payload.user?.id
+        const target = { uid: payload.user?.id, gid: payload.group?.id }
+        const access = await accessFor(request)
+        await access.requirePermissionChange(target, payload)
+        const pid = await Permission.create(payload)
 
         const permission = await Permission.get({ id: pid })
 
@@ -83,7 +92,8 @@ function PermissionRoutes(server) {
           id: parseInt(request.params.id, 10),
         })
 
-        if (!permission) {
+        const access = await accessFor(request)
+        if (!permission || !(await access.canReadPermission(permission))) {
           return h
             .response({
               meta: {
@@ -94,6 +104,7 @@ function PermissionRoutes(server) {
             .code(404)
         }
 
+        await access.requirePermissionChange({ uid: permission.user?.id, gid: permission.group?.id })
         await Permission.delete({
           id: permission.id,
           deleted: 1,

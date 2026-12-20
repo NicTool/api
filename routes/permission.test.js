@@ -13,16 +13,27 @@ import permCase from './test/permission.json' with { type: 'json' }
 let server
 let case2Id
 const targetId = 63094
+const target = { ...userCase, id: targetId, username: 'perm-target', email: 'perm-target@example.com' }
+
+async function destroyTarget() {
+  for (const deleted of [false, true]) {
+    const held = await Permission.get({ uid: targetId, deleted })
+    if (held) await Permission.destroy({ id: held.id })
+  }
+  await User.destroy({ id: targetId })
+}
 
 before(async () => {
   server = await init()
   await Group.create(groupCase, { ifExists: 'return' })
   await User.create(userCase, { ifExists: 'return' })
   await Permission.create(permCase, { ifExists: 'return' })
+  await destroyTarget()
+  await User.create(target)
 })
 
 after(async () => {
-  if (case2Id !== undefined) await Permission.destroy({ id: case2Id })
+  await destroyTarget()
   await server.stop()
 })
 
