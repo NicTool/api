@@ -6,15 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
-- feat: every route enforces NicTool 2's permissions and group scope
-- feat: only permissions you hold can be granted or removed
-- fix(group, user): permissions can be set
-- fix(group): a move takes the group's subgroups along
-- fix(group): refuse to move a group inside itself
-- fix(group): PUT can't delete a group that isn't empty
-- fix(nameserver): keys and logins are shown only with nameserver_write
-- fix(user): usable nameservers come from the group, as in NicTool 2
-- fix(mysql): users with their own permissions can be read
+- feat: every route enforces NicTool 2's permissions and group scope #109
+- feat: only permissions you hold can be granted or removed #109
+- fix(group, user): permissions can be set #109
+- fix(group): a move takes the group's subgroups along #109
+- fix(group): refuse to move a group inside itself #109
+- fix(group): PUT can't delete a group that isn't empty #109
+- fix(nameserver): keys and logins are shown only with nameserver_write #109
+- fix(user): usable nameservers come from the group, as in NicTool 2 #109
+- fix(mysql): users with their own permissions can be read #109
 
 ### [3.0.5] - 2026-12-20
 
