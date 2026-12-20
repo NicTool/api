@@ -4,6 +4,22 @@ import User from '../lib/user/index.js'
 import Credentials from '../lib/user/credentials.js'
 import { meta } from '../lib/util.js'
 
+const editorIsAdmin = (request) => User.isAdmin(request.auth.credentials.user.id)
+
+function refuseAdminChange(h) {
+  const message = 'only an admin can change is_admin'
+  return h.response({ statusCode: 403, error: 'Forbidden', message }).code(403)
+}
+
+function refusePassword(h, message) {
+  return h.response({ statusCode: 400, error: 'Bad Request', message }).code(400)
+}
+
+async function hasAdminFlag(id) {
+  const users = [...(await User.get({ id })), ...(await User.get({ id, deleted: true }))]
+  return users.some((u) => u.is_admin)
+}
+
 function UserRoutes(server) {
   server.route([
     {
@@ -98,6 +114,8 @@ function UserRoutes(server) {
         tags: ['api'],
       },
       handler: async (request, h) => {
+        if (request.payload.is_admin && !(await editorIsAdmin(request))) return refuseAdminChange(h)
+
         const uid = await User.create(request.payload)
         if (!uid) {
           console.log(`POST /user oops`) // TODO
@@ -136,14 +154,19 @@ function UserRoutes(server) {
         const { current_password: currentPassword, ...payload } = request.payload ?? {}
         const args = { ...payload, id }
 
-        if (args.password && !(await User.isAdmin(request.auth.credentials.user.id))) {
-          const refuse = (msg) => h.response({ meta: { api: meta.api, msg } }).code(400)
-          if (currentPassword === undefined) return refuse('current password is required')
+        if (args.password && !(await editorIsAdmin(request))) {
+          if (currentPassword === undefined) return refusePassword(h, 'current password is required')
           const valid = await User.checkPassword({ id, password: currentPassword })
           if (valid === undefined) {
             return h.response({ meta: { api: meta.api, msg: `user not found` } }).code(404)
           }
-          if (!valid) return refuse('current password is incorrect')
+          if (!valid) return refusePassword(h, 'current password is incorrect')
+        }
+
+        if (args.is_admin !== undefined && !(await editorIsAdmin(request))) {
+          if (args.is_admin !== (await hasAdminFlag(id))) return refuseAdminChange(h)
+          // Writing it back could undo a concurrent change by an admin
+          delete args.is_admin
         }
 
         // no salt passed: a password change always gets a fresh one
