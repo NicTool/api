@@ -6,29 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
-- fix(json, toml): zone record create checks the record, and an unchanged PUT answers false, as on mysql
-- fix: zone record checks take an RRSIG with a type number or times in seconds
-- fix: zone record PUT checks the record when its rdata changes
-- fix(mysql): an SRV record with priority 0 reads back with its priority
-- fix: zone record checks require an address only of types that have one, and use the record's owner
-- fix: a user created without names reads back, lists and logs in on mysql
-- fix: file stores draw permission ids from one sequence, and renumber repeated ids at startup
-- fix: file store user, group and permission reads hide revoked permissions, and a regrant gets a new id
-- fix: reject create conflicts and duplicate permission targets
-- fix(sql): seed ns export types coredns & native for 2.x upgrade
-- fix: server stop waits for the stores to disconnect
-- fix: GET /zone/{id}/ns reads nameservers through the zone store
-- fix(mysql): read v2 group permission rows, and save partial permission changes
-- fix: file store login checks the group in user@group
-- fix: zone record PUT keeps the rdata it is not given, and a type change drops the old rdata
-- create: allocate ids internally and reject caller-supplied ids
-- zone: `nameservers` holds the zone's nameserver ids on every store, and POST /zone defaults it to the group's usable nameservers
-- fix: one live zone per name, ignoring case and a trailing dot
-- fix(sql): lowercase existing zone names, and the zone in record names
-- fix: one random, self describing session row per login, expired ones swept at login, and mysql throttles the activity touch
-- fix: a token is valid only while its session row exists, so logout revokes it, and any authenticated request counts as activity
-- fix: destroying a group, user or zone on json or toml takes its nameservers, sessions or records with it, as mysql does
-- fix: moving a user moves their permission rows to the new group
+### [3.0.4] - 2026-12-20
+
+- change: ids are allocated by the store, never the caller #70
+- change(zone): `nameservers` holds nameserver ids #86
+- change(zone, zone_record): store names in lowercase #88, #103
+- feat: refuse duplicate zones, records, groups & usernames #84, #99, #100, #103
+- feat(sql): upgrade scripts for 2.x databases #72, #88, #91, #103
+- fix(zone_record): PUT keeps and checks the stored rdata #77, #95
+- fix(zone_record): RRSIG, SRV & address checks #95, #97
+- fix(session): logout revokes the token #83
+- fix(user): moving a user moves their permissions #92
+- fix(user): users without names can log in #94
+- fix(permission): read v2 group rows #80
+- fix(json, toml): match mysql on deletes & login #68, #78, #93, #98
+- fix(mysql): load on Node 26.14+ #104
+- fix(mysql): searches ignore case #103
+- deps(all): bump to latest
 
 ### [3.0.3] - 2026-07-27
 
@@ -141,3 +135,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 [3.0.0-alpha.13]: https://github.com/NicTool/api/releases/tag/v3.0.0-alpha.13
 [3.0.0-alpha.7]: https://github.com/NicTool/api/releases/tag/v3.0.0-alpha.7
 [3.0.0-alpha.8]: https://github.com/NicTool/api/releases/tag/v3.0.0-alpha.8
+[3.0.4]: https://github.com/NicTool/api/releases/tag/v3.0.4
