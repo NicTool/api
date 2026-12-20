@@ -254,6 +254,16 @@ describe('writes', () => {
   })
 })
 
+describe('a deleted group', () => {
+  it("ends its users' sessions", async () => {
+    await Group.put({ id: powerful, deleted: true })
+    const during = await status(deputy, 'GET', '/zone')
+    await Group.put({ id: powerful, deleted: false })
+    assert.equal(during, 401)
+    assert.equal(await status(deputy, 'GET', '/zone'), 200)
+  })
+})
+
 describe('reads', () => {
   const ids = async (as, url, key) => {
     const res = await call(as, 'GET', url)
@@ -283,6 +293,27 @@ describe('reads', () => {
     const seen = await ids(none, '/nameserver', 'nameserver')
     assert.deepEqual(seen.sort(), [top, child, sibling])
     assert.equal(await status(full, 'PUT', `/nameserver/${sibling}`, { ttl: 9 }), 404)
+  })
+
+  it("leave out a usable nameserver's settings", async () => {
+    const transport = { type: 'axfr', tsigKey: 'acc-key' }
+    await Nameserver.put({ id: sibling, transport })
+    const read = async (as) => (await call(as, 'GET', `/nameserver/${sibling}`)).result.nameserver[0]
+    assert.equal((await read(outside)).transport.tsigKey, 'acc-key')
+    const seen = await read(none)
+    assert.equal(seen.name, `ns${sibling}.acc.example.com.`)
+    for (const key of [
+      'transport',
+      'publisher',
+      'dnssec',
+      'listen',
+      'remote_login',
+      'logdir',
+      'datadir',
+      'export',
+    ]) {
+      assert.equal(seen[key], undefined, key)
+    }
   })
 
   it('answer for an object out of reach as for a missing one', async () => {
@@ -435,6 +466,14 @@ describe('granting', () => {
     payload.group.id = empty
     assert.equal(await status(full, 'POST', '/permission', payload), 201)
     assert.equal((await Permission.get({ gid: empty })).zone.create, true)
+  })
+
+  it('POST /permission refuses group 0', async () => {
+    for (const payload of [{ group: { id: 0 } }, { user: { id: 0 }, group: { id: 0 } }]) {
+      assert.equal(await status(none, 'POST', '/permission', { ...payload, zone: { create: true } }), 404)
+    }
+    assert.equal(await status(none, 'POST', '/permission', { user: { id: 0 } }), 400)
+    assert.equal(await Permission.get({ gid: 0 }), undefined)
   })
 
   it('a group is limited to what the editor holds', async () => {

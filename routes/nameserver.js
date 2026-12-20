@@ -26,7 +26,7 @@ function NameserverRoutes(server) {
         if (request.query.gid) getArgs.gid = parseInt(request.query.gid, 10)
 
         const access = await accessFor(request)
-        const nameservers = (await Nameserver.get(getArgs)).filter((ns) => access.canReadNameserver(ns))
+        const nameservers = access.visibleNameservers(await Nameserver.get(getArgs))
 
         return h
           .response({

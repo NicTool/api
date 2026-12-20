@@ -57,7 +57,7 @@ function PermissionRoutes(server) {
         if (!payload.user?.id) delete payload.user?.id
         const target = { uid: payload.user?.id, gid: payload.group?.id }
         const access = await accessFor(request)
-        if (target.uid || target.gid) await access.requirePermissionChange(target, payload)
+        await access.requirePermissionChange(target, payload)
         const pid = await Permission.create(payload)
 
         const permission = await Permission.get({ id: pid })
