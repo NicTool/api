@@ -4,9 +4,11 @@ import { describe, it, before, after } from 'node:test'
 import { init } from './index.js'
 import Group from '../lib/group/index.js'
 import User from '../lib/user/index.js'
+import Nameserver from '../lib/nameserver/index.js'
 
 import groupCase from './test/group.json' with { type: 'json' }
 import userCase from './test/user.json' with { type: 'json' }
+import nsCase from './test/nameserver.json' with { type: 'json' }
 
 let server
 let case2Id
@@ -15,6 +17,7 @@ before(async () => {
   server = await init()
   await Group.create(groupCase, { ifExists: 'return' })
   await User.create(userCase, { ifExists: 'return' })
+  await Nameserver.create(nsCase, { ifExists: 'return' })
 })
 
 after(async () => {
@@ -52,6 +55,7 @@ describe('group routes', () => {
   it('POST /group allocates an id', async () => {
     const testCase = JSON.parse(JSON.stringify(groupCase))
     delete testCase.id
+    testCase.parent_gid = groupCase.id
     testCase.name = `example2.com`
     delete testCase.deleted
 
@@ -84,7 +88,12 @@ describe('group routes', () => {
       method: 'POST',
       url: '/group',
       headers: auth.headers,
-      payload: { name: 'granted.example.com', parent_gid: groupCase.id, zone_create: true, usable_ns: [7] },
+      payload: {
+        name: 'granted.example.com',
+        parent_gid: groupCase.id,
+        zone_create: true,
+        usable_ns: [nsCase.id],
+      },
     })
     const [created] = post.result.group
     try {
@@ -101,7 +110,7 @@ describe('group routes', () => {
       assert.equal(put.statusCode, 200)
       const { zone, nameserver } = put.result.group[0].permissions
       assert.deepEqual([zone.create, zone.write], [false, true])
-      assert.deepEqual(nameserver.usable.map(Number), [7])
+      assert.deepEqual(nameserver.usable.map(Number), [nsCase.id])
     } finally {
       await Group.destroy({ id: created.id })
     }

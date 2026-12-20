@@ -6,9 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
+- feat: every route enforces NicTool 2's permissions and group scope
+- feat: only permissions you hold can be granted or removed
 - fix(group, user): permissions can be set
 - fix(group): a move takes the group's subgroups along
 - fix(group): refuse to move a group inside itself
+- fix(user): usable nameservers come from the group, as in NicTool 2
+- fix(mysql): users with their own permissions can be read
 
 ### [3.0.5] - 2026-12-20
 

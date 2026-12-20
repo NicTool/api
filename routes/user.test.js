@@ -116,13 +116,14 @@ describe('user routes', () => {
     const granted = await put({ zone_create: true })
     assert.equal(granted.statusCode, 200)
     assert.equal(granted.result.user[0].permissions.zone.create, true)
+    assert.equal(granted.result.user[0].permissions.zone.write, false)
     assert.equal(granted.result.user[0].inherit_group_permissions, false)
 
     assert.equal((await put({ usable_ns: [1] })).statusCode, 400)
 
     const inheriting = await put({ inherit_group_permissions: true })
     assert.equal(inheriting.statusCode, 200)
-    assert.equal(inheriting.result.user[0].permissions.zone.create, false)
+    assert.equal(inheriting.result.user[0].permissions.zone.write, true)
   })
 
   it('GET /user/{id}', async () => {

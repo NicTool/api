@@ -3,6 +3,7 @@ import validate from '@nictool/validate'
 import ZoneRecord from '../lib/zone_record/index.js'
 import Zone from '../lib/zone/index.js'
 import { meta } from '../lib/util.js'
+import { accessFor } from '../lib/access.js'
 
 async function zoneRecordResponseFailAction(request, h, err) {
   const detail = err?.details?.find(
@@ -44,8 +45,10 @@ function ZoneRecordRoutes(server) {
       },
       handler: async (request, h) => {
         const deleted = request.query.deleted === true ? 1 : 0
+        const access = await accessFor(request)
         const getArgs = {
           deleted,
+          gid: access.gids,
           limit: Number.isInteger(request.query.limit) ? request.query.limit : 1000,
         }
         if (request.params.id) getArgs.id = parseInt(request.params.id, 10)
@@ -58,10 +61,11 @@ function ZoneRecordRoutes(server) {
         const scope = getArgs.id ? { id: getArgs.id } : getArgs.zid ? { zid: getArgs.zid } : {}
         const countArgs = {
           deleted,
+          gid: access.gids,
           ...scope,
           ...(getArgs.search ? { search: getArgs.search } : {}),
         }
-        const totalArgs = { deleted, ...scope }
+        const totalArgs = { deleted, gid: access.gids, ...scope }
 
         const [zrs, filtered, total] = await Promise.all([
           ZoneRecord.get(getArgs),
@@ -99,6 +103,9 @@ function ZoneRecordRoutes(server) {
         tags: ['api'],
       },
       handler: async (request, h) => {
+        const access = await accessFor(request)
+        await access.requireRow(Zone, 'zone', request.payload.zid)
+        access.require('zonerecord', 'create')
         const id = await ZoneRecord.create(request.payload)
 
         const zrs = await ZoneRecord.get({ id })
@@ -128,13 +135,20 @@ function ZoneRecordRoutes(server) {
       },
       handler: async (request, h) => {
         const id = parseInt(request.params.id, 10)
-        const zrs = await ZoneRecord.get({ id })
+        const access = await accessFor(request)
+        const zrs = await ZoneRecord.get({ id, gid: access.gids })
 
         if (zrs.length === 0) {
           return h.response({ meta: { api: meta.api, msg: `I couldn't find that zone record` } }).code(404)
         }
 
-        await ZoneRecord.put({ ...request.payload, id })
+        const changes = request.payload ?? {}
+        access.requireChange('zonerecord', { ...zrs[0], deleted: false }, changes)
+        if (changes.zid !== undefined && changes.zid !== zrs[0].zid) {
+          await access.requireRow(Zone, 'zone', changes.zid)
+          access.require('zonerecord', 'create')
+        }
+        await ZoneRecord.put({ ...changes, id })
 
         const updated = await ZoneRecord.get({ id })
         return h
@@ -158,7 +172,9 @@ function ZoneRecordRoutes(server) {
         tags: ['api'],
       },
       handler: async (request, h) => {
+        const access = await accessFor(request)
         const zrs = await ZoneRecord.get({
+          gid: access.gids,
           deleted: request.query.deleted === true ? 1 : 0,
           id: parseInt(request.params.id, 10),
         })
@@ -174,6 +190,7 @@ function ZoneRecordRoutes(server) {
             .code(404)
         }
 
+        access.require('zonerecord', 'delete')
         await ZoneRecord.delete({
           id: zrs[0].id,
           deleted: 1,

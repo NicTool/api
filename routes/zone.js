@@ -3,6 +3,7 @@ import validate from '@nictool/validate'
 import Zone from '../lib/zone/index.js'
 import Group from '../lib/group/index.js'
 import { meta } from '../lib/util.js'
+import { accessFor, findRow } from '../lib/access.js'
 
 async function usableNameservers(gid) {
   const [group] = await Group.get({ id: gid })
@@ -43,14 +44,13 @@ function ZoneRoutes(server) {
         if (request.query.sort_by) getArgs.sort_by = request.query.sort_by
         if (request.query.sort_dir) getArgs.sort_dir = request.query.sort_dir
 
-        if (request.query.include_subgroups === true && getArgs.gid) {
-          getArgs.gid = await Group.subgroupGids(getArgs.gid)
-        }
+        const access = await accessFor(request)
+        getArgs.gid = await access.gidsWithin(getArgs.gid, request.query.include_subgroups === true)
 
         const countArgs = {
           deleted,
           ...(getArgs.id ? { id: getArgs.id } : {}),
-          ...(getArgs.gid ? { gid: getArgs.gid } : {}),
+          gid: getArgs.gid,
           ...(getArgs.search ? { search: getArgs.search } : {}),
           ...(getArgs.zone_like ? { zone_like: getArgs.zone_like } : {}),
           ...(getArgs.description_like ? { description_like: getArgs.description_like } : {}),
@@ -59,7 +59,7 @@ function ZoneRoutes(server) {
         const [zones, filtered, total] = await Promise.all([
           Zone.get(getArgs),
           Zone.count(countArgs),
-          Zone.count(getArgs.id ? { deleted, id: getArgs.id } : { deleted }),
+          Zone.count({ deleted, gid: access.gids, ...(getArgs.id ? { id: getArgs.id } : {}) }),
         ])
 
         return h
@@ -93,6 +93,9 @@ function ZoneRoutes(server) {
       },
       handler: async (request, h) => {
         const zone = { ...request.payload }
+        const access = await accessFor(request)
+        access.requireCreate('zone', zone.gid)
+        await access.requireNameservers(zone.nameservers)
         // NicTool 2 offered the group's usable nameservers as a new zone's default
         const defaulted = zone.nameservers === undefined
         if (defaulted) zone.nameservers = await usableNameservers(zone.gid)
@@ -125,12 +128,10 @@ function ZoneRoutes(server) {
       },
       handler: async (request, h) => {
         const id = parseInt(request.params.id, 10)
-        let zones = await Zone.get({ id })
-        if (zones.length === 0) zones = await Zone.get({ id, deleted: 1 })
-
-        if (zones.length === 0) {
-          return h.response({ meta: { api: meta.api, msg: `I couldn't find that zone` } }).code(404)
-        }
+        const access = await accessFor(request)
+        const current = await access.requireRow(Zone, 'zone', id)
+        access.requireChange('zone', current, request.payload ?? {})
+        await access.requireNameservers(request.payload?.nameservers, current.nameservers)
 
         await Zone.put({ ...request.payload, id })
 
@@ -150,7 +151,9 @@ function ZoneRoutes(server) {
       handler: async (request, h) => {
         const zid = parseInt(request.params.id, 10)
 
-        const nsRows = await Zone.nameserversFor(zid)
+        const access = await accessFor(request)
+        const zone = await findRow(Zone, zid)
+        const nsRows = zone && access.covers(zone.gid) ? await Zone.nameserversFor(zid) : []
 
         const ns = nsRows.map((row) => {
           const zoneFqdn = row.zone.endsWith('.') ? row.zone : `${row.zone}.`
@@ -174,9 +177,11 @@ function ZoneRoutes(server) {
         tags: ['api'],
       },
       handler: async (request, h) => {
+        const access = await accessFor(request)
         const zones = await Zone.get({
           deleted: request.query.deleted === true,
           id: parseInt(request.params.id, 10),
+          gid: access.gids,
         })
 
         if (zones.length === 0) {
@@ -190,6 +195,7 @@ function ZoneRoutes(server) {
             .code(404)
         }
 
+        access.require('zone', 'delete')
         await Zone.delete({
           id: zones[0].id,
           deleted: 1,

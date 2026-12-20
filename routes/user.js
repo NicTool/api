@@ -3,6 +3,7 @@ import validate from '@nictool/validate'
 import User from '../lib/user/index.js'
 import Credentials from '../lib/user/credentials.js'
 import { meta } from '../lib/util.js'
+import { accessFor } from '../lib/access.js'
 
 const editorIsAdmin = (request) => User.isAdmin(request.auth.credentials.user.id)
 
@@ -35,15 +36,15 @@ function UserRoutes(server) {
         tags: ['api'],
       },
       handler: async (request, h) => {
-        const { group } = h.request.auth.credentials
-        const gid = request.query.gid ?? group.id
+        const access = await accessFor(request)
+        const gid = request.query.gid ?? access.gid
         const getArgs = {
-          gid: parseInt(gid, 10),
+          gid,
           deleted: request.query.deleted ?? false,
           include_subgroups: request.query.include_subgroups === true,
         }
 
-        const users = await User.get(getArgs)
+        const users = (await User.get(getArgs)).filter((u) => access.covers(u.gid))
         for (const u of users) delete u.gid
 
         return h
@@ -70,10 +71,12 @@ function UserRoutes(server) {
         tags: ['api'],
       },
       handler: async (request, h) => {
-        const users = await User.get({
+        const access = await accessFor(request)
+        const found = await User.get({
           deleted: request.query.deleted ?? 0,
           id: parseInt(request.params.id, 10),
         })
+        const users = found.filter((u) => access.covers(u.gid))
 
         if (users.length !== 1) {
           return h
@@ -114,6 +117,8 @@ function UserRoutes(server) {
         tags: ['api'],
       },
       handler: async (request, h) => {
+        const access = await accessFor(request)
+        await access.requireNewUser(request.payload)
         if (request.payload.is_admin && !(await editorIsAdmin(request))) return refuseAdminChange(h)
 
         const uid = await User.create(request.payload)
@@ -153,6 +158,9 @@ function UserRoutes(server) {
         const id = parseInt(request.params.id, 10)
         const { current_password: currentPassword, ...payload } = request.payload ?? {}
         const args = { ...payload, id }
+
+        const access = await accessFor(request)
+        await access.requireUserChange(id, payload)
 
         if (args.password && !(await editorIsAdmin(request))) {
           if (currentPassword === undefined) return refusePassword(h, 'current password is required')
@@ -203,7 +211,10 @@ function UserRoutes(server) {
         tags: ['api'],
       },
       handler: async (request, h) => {
-        const users = await User.get({ id: parseInt(request.params.id, 10) })
+        const id = parseInt(request.params.id, 10)
+        const access = await accessFor(request)
+        await access.requireUserChange(id, { deleted: true })
+        const users = await User.get({ id })
         if (users.length !== 1) {
           /* c8 ignore next 8 */
           return h

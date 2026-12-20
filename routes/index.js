@@ -1,5 +1,7 @@
 'use strict'
 
+import { STATUS_CODES } from 'node:http'
+
 import Jwt from '@hapi/jwt'
 import Hapi from '@hapi/hapi'
 import HapiSwagger from '@msimerson/hapi-openapi'
@@ -96,6 +98,12 @@ async function setup() {
 
   server.ext('onPreResponse', (request, h) => {
     const response = request.response
+    if (response?.code === 'ACCESS_REFUSED') {
+      const statusCode = response.refusal
+      return h
+        .response({ statusCode, error: STATUS_CODES[statusCode], message: response.message })
+        .code(statusCode)
+    }
     if (response?.code === 'STORE_INVALID') {
       return h.response({ statusCode: 400, error: 'Bad Request', message: response.message }).code(400)
     }

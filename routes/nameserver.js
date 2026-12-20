@@ -2,6 +2,7 @@ import validate from '@nictool/validate'
 
 import Nameserver from '../lib/nameserver/index.js'
 import { meta } from '../lib/util.js'
+import { accessFor } from '../lib/access.js'
 
 function NameserverRoutes(server) {
   server.route([
@@ -24,7 +25,8 @@ function NameserverRoutes(server) {
         if (request.params.id) getArgs.id = parseInt(request.params.id, 10)
         if (request.query.gid) getArgs.gid = parseInt(request.query.gid, 10)
 
-        const nameservers = await Nameserver.get(getArgs)
+        const access = await accessFor(request)
+        const nameservers = (await Nameserver.get(getArgs)).filter((ns) => access.canReadNameserver(ns))
 
         return h
           .response({
@@ -50,6 +52,8 @@ function NameserverRoutes(server) {
         tags: ['api'],
       },
       handler: async (request, h) => {
+        const access = await accessFor(request)
+        access.requireCreate('nameserver', request.payload.gid)
         const id = await Nameserver.create(request.payload)
 
         const nameservers = await Nameserver.get({ id })
@@ -79,12 +83,9 @@ function NameserverRoutes(server) {
       },
       handler: async (request, h) => {
         const id = parseInt(request.params.id, 10)
-        let nameservers = await Nameserver.get({ id })
-        if (nameservers.length === 0) nameservers = await Nameserver.get({ id, deleted: 1 })
-
-        if (nameservers.length === 0) {
-          return h.response({ meta: { api: meta.api, msg: `I couldn't find that nameserver` } }).code(404)
-        }
+        const access = await accessFor(request)
+        const current = await access.requireRow(Nameserver, 'nameserver', id)
+        access.requireChange('nameserver', current, request.payload ?? {})
 
         await Nameserver.put({ ...request.payload, id })
 
@@ -107,10 +108,12 @@ function NameserverRoutes(server) {
         tags: ['api'],
       },
       handler: async (request, h) => {
-        const nameservers = await Nameserver.get({
+        const access = await accessFor(request)
+        const found = await Nameserver.get({
           deleted: request.query.deleted === true ? 1 : 0,
           id: parseInt(request.params.id, 10),
         })
+        const nameservers = found.filter((ns) => access.covers(ns.gid))
 
         if (nameservers.length === 0) {
           return h
@@ -123,6 +126,7 @@ function NameserverRoutes(server) {
             .code(404)
         }
 
+        access.require('nameserver', 'delete')
         await Nameserver.delete({
           id: nameservers[0].id,
           deleted: 1,
