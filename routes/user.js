@@ -11,6 +11,10 @@ function refuseAdminChange(h) {
   return h.response({ statusCode: 403, error: 'Forbidden', message }).code(403)
 }
 
+function refusePassword(h, message) {
+  return h.response({ statusCode: 400, error: 'Bad Request', message }).code(400)
+}
+
 async function hasAdminFlag(id) {
   const users = [...(await User.get({ id })), ...(await User.get({ id, deleted: true }))]
   return users.some((u) => u.is_admin)
@@ -147,7 +151,17 @@ function UserRoutes(server) {
       },
       handler: async (request, h) => {
         const id = parseInt(request.params.id, 10)
-        const args = { ...request.payload, id }
+        const { current_password: currentPassword, ...payload } = request.payload ?? {}
+        const args = { ...payload, id }
+
+        if (args.password && !(await editorIsAdmin(request))) {
+          if (currentPassword === undefined) return refusePassword(h, 'current password is required')
+          const valid = await User.checkPassword({ id, password: currentPassword })
+          if (valid === undefined) {
+            return h.response({ meta: { api: meta.api, msg: `user not found` } }).code(404)
+          }
+          if (!valid) return refusePassword(h, 'current password is incorrect')
+        }
 
         if (args.is_admin !== undefined && !(await editorIsAdmin(request))) {
           if (args.is_admin !== (await hasAdminFlag(id))) return refuseAdminChange(h)
