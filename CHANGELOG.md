@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - change(user): non-admins need the current password to set a new one #101
 - fix(user): only an admin can change is_admin #106
 - fix(mysql): user reads report is_admin #106
+- fix(user): draw password salts from a secure random source
 - fix(zone, zone_record): changes bump the zone serial #107
 - fix(zone): refuse deleted or missing nameservers #102
 - fix(nameserver): refuse to delete one a live zone uses #102
