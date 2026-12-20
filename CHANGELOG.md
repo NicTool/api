@@ -8,7 +8,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - fix(user): only an admin can change is_admin #106
 - fix(mysql): user reads report is_admin #106
-
 - fix(nameserver): refuse to delete one a live zone uses #102
 - fix(zone): refuse deleted or missing nameservers #102
 
