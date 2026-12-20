@@ -6,12 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
-- fix(user): non-admins need the current password to set a new one #101
-- fix(zone, zone_record): changes bump the zone serial #107
+### [3.0.5] - 2026-12-20
+
+- change(user): non-admins need the current password to set a new one #101
 - fix(user): only an admin can change is_admin #106
 - fix(mysql): user reads report is_admin #106
-- fix(nameserver): refuse to delete one a live zone uses #102
+- fix(zone, zone_record): changes bump the zone serial #107
 - fix(zone): refuse deleted or missing nameservers #102
+- fix(nameserver): refuse to delete one a live zone uses #102
 
 ### [3.0.4] - 2026-12-20
 
@@ -143,3 +145,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 [3.0.0-alpha.7]: https://github.com/NicTool/api/releases/tag/v3.0.0-alpha.7
 [3.0.0-alpha.8]: https://github.com/NicTool/api/releases/tag/v3.0.0-alpha.8
 [3.0.4]: https://github.com/NicTool/api/releases/tag/v3.0.4
+[3.0.5]: https://github.com/NicTool/api/releases/tag/v3.0.5
