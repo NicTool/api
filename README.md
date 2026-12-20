@@ -39,6 +39,12 @@ will start up the HTTP service on the port specified in `conf.d/http.yml`. The d
 
 Until the NicTool 3.0 HTTP client is written, using a web browser (in Developer mode) or a CLI HTTP utility like curl can be used. Here's a quick tutorial:
 
+### Create the First Admin
+
+A store with no users can't be logged into, so `/setup` creates the first admin, and the root group if there is none. It works only while the store holds no users, deleted ones included.
+
+`curl -X POST http://localhost:3000/setup --header "Content-Type: application/json" -d '{"username":"admin","email":"admin@example.com","password":"Wh@tA-Decent#P6ssw0rd"}'`
+
 ### Start a New Session
 
 `curl -X POST http://localhost:3000/session`

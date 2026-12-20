@@ -17,6 +17,7 @@ import { Session, SessionRoutes } from './session.js'
 import { maxAgeSec, timeSkewSec } from '../lib/session/v3.js'
 import { Permission, PermissionRoutes } from './permission.js'
 import { NameserverRoutes } from './nameserver.js'
+import { SetupRoutes } from './setup.js'
 import { ZoneRoutes } from './zone.js'
 import { ZoneRecordRoutes } from './zone_record.js'
 
@@ -131,6 +132,7 @@ async function setup() {
   GroupRoutes(server)
   UserRoutes(server)
   SessionRoutes(server)
+  SetupRoutes(server)
   PermissionRoutes(server)
   NameserverRoutes(server)
   ZoneRoutes(server)
