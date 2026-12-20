@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ### Unreleased
 
 - fix(user): non-admins need the current password to set a new one #101
+- fix(nameserver): refuse to delete one a live zone uses #102
+- fix(zone): refuse deleted or missing nameservers #102
 
 ### [3.0.4] - 2026-12-20
 
