@@ -59,6 +59,12 @@ function ZoneRecordRoutes(server) {
         if (request.query.sort_dir) getArgs.sort_dir = request.query.sort_dir
 
         const scope = getArgs.id ? { id: getArgs.id } : getArgs.zid ? { zid: getArgs.zid } : {}
+        // NicTool 2 lists records only by zone, so a deleted zone's records,
+        // which keep deleted=0, never showed up as live.
+        if (!getArgs.id && !getArgs.zid && !deleted) {
+          scope.zone_deleted = false
+          getArgs.zone_deleted = false
+        }
         const countArgs = {
           deleted,
           gid: access.gids,

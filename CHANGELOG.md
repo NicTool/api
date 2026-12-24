@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
+- fix(user): NicTool 2 SHA-1 passwords work when logging in as user@group
+- fix(user): users with an empty first or last name no longer break lists
+- fix(zone_record): records of deleted zones are left out of group-wide lists
 - feat: /setup creates the first admin on a store with no users
 - feat: every route enforces NicTool 2's permissions and group scope #109
 - feat: only permissions you hold can be granted or removed #109

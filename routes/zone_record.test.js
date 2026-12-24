@@ -213,6 +213,22 @@ describe('zone_record routes', () => {
     assert.ok(res.result.meta.pagination.total >= 3)
   })
 
+  it("GET /zone_record leaves out a deleted zone's records unless asked by zone", async () => {
+    const list = async (url) => (await server.inject({ method: 'GET', url, headers: auth.headers })).result
+    const ids = (result) => result.zone_record.map((r) => r.id)
+    assert.ok(ids(await list('/zone_record')).includes(testZoneRecordId))
+
+    await Zone.delete({ id: testZoneId })
+    try {
+      const groupWide = await list('/zone_record')
+      assert.deepEqual(ids(groupWide), [])
+      assert.equal(groupWide.meta.pagination.total, 0)
+      assert.ok(ids(await list(`/zone_record?zid=${testZoneId}`)).includes(testZoneRecordId))
+    } finally {
+      await Zone.delete({ id: testZoneId, deleted: 0 })
+    }
+  })
+
   it(`PUT /zone_record/${testZoneRecordId} updates the record in the path`, async () => {
     const res = await server.inject({
       method: 'PUT',
