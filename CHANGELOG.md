@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
+- feat: /setup creates the first admin on a store with no users
 - feat: every route enforces NicTool 2's permissions and group scope #109
 - feat: only permissions you hold can be granted or removed #109
 - fix(group, user): permissions can be set #109
