@@ -23,6 +23,17 @@ Edit the files in conf.d to reflect your local settings.
 
 Each config file has a default section which lists all available config settings. Below the `default` section are optional deployment environments such as `production`, `development`, and `test`. When a deployment environment is detected, overrides in the matching deployment section are applied.
 
+### Failed logins
+
+Ten wrong passwords for one account from one client, or a hundred from one client across all accounts, are refused for 15 minutes. IPv6 clients count by their /64. Set the limits in the `http` section of `api.json`:
+
+```json
+"login": { "attempts": 10, "window": 900 },
+"trustedProxies": ["127.0.0.1", "::1"]
+```
+
+Requests from `trustedProxies` are counted against the client named in their `X-Forwarded-For`. When the NicTool server proxies to this API from another host, add the server's address.
+
 ## Start the service
 
 Running one of these commands:

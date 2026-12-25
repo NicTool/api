@@ -302,6 +302,22 @@ describe('PUT /user/{id} password change', () => {
     assert.equal(res.statusCode, 404)
   })
 
+  it('refuses current-password guesses past the limit', async () => {
+    const guess = (current_password) =>
+      server.inject({
+        method: 'PUT',
+        url: `/user/${other.id}`,
+        headers: headers['pw-self'],
+        remoteAddress: '192.0.2.20',
+        payload: { password: newPass, current_password },
+      })
+    for (let i = 0; i < 10; i++) assert.equal((await guess('wrong')).statusCode, 400)
+    const refused = await guess(pass)
+    assert.equal(refused.statusCode, 429)
+    assert.ok(Number(refused.headers['retry-after']) > 0)
+    assert.equal((await login(other, pass)).statusCode, 200)
+  })
+
   it('does not store current_password', async () => {
     const res = await put('pw-self', self.id, { first_name: 'Kept', current_password: 'anything' })
     assert.equal(res.statusCode, 200)

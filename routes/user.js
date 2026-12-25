@@ -5,6 +5,11 @@ import Credentials from '../lib/user/credentials.js'
 import { meta } from '../lib/util.js'
 import { accessFor, findRow } from '../lib/access.js'
 import Log from '../lib/log/index.js'
+import Config from '../lib/config.js'
+import { clientAddress, loginLimit } from '../lib/login-limit.js'
+
+const httpCfg = await Config.get('http')
+const limit = loginLimit(httpCfg.login)
 
 const editorIsAdmin = (request) => User.isAdmin(request.auth.credentials.user.id)
 
@@ -166,7 +171,22 @@ function UserRoutes(server) {
 
         if (args.password && !(await editorIsAdmin(request))) {
           if (currentPassword === undefined) return refusePassword(h, 'current password is required')
-          const valid = await User.checkPassword({ id, password: currentPassword })
+          const address = clientAddress(request, httpCfg.trustedProxies)
+          const identity = `uid:${id}`
+          const wait = limit.attempt(address, identity)
+          if (wait) {
+            const message = 'too many wrong passwords, try again later'
+            return h
+              .response({ statusCode: 429, error: 'Too Many Requests', message })
+              .code(429)
+              .header('Retry-After', wait)
+          }
+          let valid
+          try {
+            valid = await User.checkPassword({ id, password: currentPassword })
+          } finally {
+            if (valid !== false) limit.release(address, identity)
+          }
           if (valid === undefined) {
             return h.response({ meta: { api: meta.api, msg: `user not found` } }).code(404)
           }
