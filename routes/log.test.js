@@ -5,12 +5,14 @@ import { init } from './index.js'
 import { storeType } from '../lib/config.js'
 import Group from '../lib/group/index.js'
 import Log from '../lib/log/index.js'
+import Nameserver from '../lib/nameserver/index.js'
 import User from '../lib/user/index.js'
 import Zone from '../lib/zone/index.js'
 import ZoneRecord from '../lib/zone_record/index.js'
 
 import groupCase from './test/group.json' with { type: 'json' }
 import userCase from './test/user.json' with { type: 'json' }
+import nameserverCase from './test/nameserver.json' with { type: 'json' }
 import zoneCase from './test/zone.json' with { type: 'json' }
 
 const gid = 5120
@@ -20,6 +22,7 @@ let server
 let headers
 let zid
 let zrid
+const created = { group: [], user: [], nameserver: [] }
 
 async function cleanup() {
   for (const z of [
@@ -29,9 +32,29 @@ async function cleanup() {
     await ZoneRecord.destroy({ zid: z.id })
     await Zone.destroy({ id: z.id })
   }
+  for (const id of created.nameserver) await Nameserver.destroy({ id })
+  for (const id of created.user) await User.destroy({ id })
+  for (const id of created.group) await Group.destroy({ id })
+  for (const ns of [
+    ...(await Nameserver.get({ name: 'log.ns.example.com.' })),
+    ...(await Nameserver.get({ name: 'log.ns.example.com.', deleted: true })),
+  ]) {
+    await Nameserver.destroy({ id: ns.id })
+  }
+  for (const username of ['route-log-new']) {
+    for (const u of [...(await User.get({ username })), ...(await User.get({ username, deleted: true }))]) {
+      await User.destroy({ id: u.id })
+    }
+  }
   await User.destroy({ id: gid })
   await Group.destroy({ id: subGid })
   await Group.destroy({ id: gid })
+}
+
+function withoutId(fixture) {
+  const copy = { ...fixture }
+  delete copy.id
+  return copy
 }
 
 const inject = (method, url, payload) => server.inject({ method, url, headers, payload })
@@ -72,8 +95,7 @@ describe('change history', { skip: storeType() !== 'mysql' && 'history is kept o
   })
 
   it('logs a new zone', async () => {
-    const zone = { ...zoneCase }
-    delete zone.id
+    const zone = withoutId(zoneCase)
     const res = await inject('POST', '/zone', { ...zone, gid, zone: zoneName, nameservers: [] })
     assert.equal(res.statusCode, 201)
     zid = res.result.zone[0].id
@@ -150,6 +172,110 @@ describe('change history', { skip: storeType() !== 'mysql' && 'history is kept o
     assert.equal((await inject('DELETE', `/zone/${zid}`)).statusCode, 200)
     const { entry } = await lastEntry('zone', zid)
     assert.deepEqual([entry.action, entry.description], ['deleted', 'deleted zone'])
+  })
+
+  it('logs a group through its life', async () => {
+    const group = withoutId(groupCase)
+    const res = await inject('POST', '/group', {
+      ...group,
+      parent_gid: gid,
+      name: 'new.route-log.example.com',
+    })
+    assert.equal(res.statusCode, 201)
+    const id = res.result.group[0].id
+    created.group.push(id)
+
+    const added = await lastEntry('group', id)
+    assert.deepEqual(
+      [added.entry.action, added.entry.title, added.entry.description],
+      ['added', 'new.route-log.example.com', 'initial creation'],
+    )
+    assert.deepEqual([added.detail.nt_group_id, added.detail.modified_group_id], [gid, id])
+
+    await inject('PUT', `/group/${id}`, { name: 'renamed.route-log.example.com' })
+    assert.equal(
+      (await lastEntry('group', id)).entry.description,
+      "changed name from 'new.route-log.example.com' to 'renamed.route-log.example.com'",
+    )
+
+    await inject('PUT', `/group/${id}`, { parent_gid: subGid })
+    const moved = await lastEntry('group', id)
+    assert.deepEqual(
+      [moved.entry.action, moved.entry.description],
+      ['moved', 'moved from route-log.example.com to sub.route-log.example.com'],
+    )
+
+    assert.equal((await inject('DELETE', `/group/${id}`)).statusCode, 200)
+    const deleted = await lastEntry('group', id)
+    assert.deepEqual([deleted.entry.action, deleted.entry.description], ['deleted', 'deleted group'])
+  })
+
+  it('logs a user through its life, without the password', async () => {
+    const user = withoutId(userCase)
+    delete user.deleted
+    const res = await inject('POST', '/user', {
+      ...user,
+      gid,
+      username: 'route-log-new',
+      email: 'route-log-new@example.com',
+    })
+    assert.equal(res.statusCode, 201)
+    const id = res.result.user[0].id
+    created.user.push(id)
+
+    const added = await lastEntry('user', id)
+    assert.deepEqual(
+      [added.entry.action, added.entry.title, added.entry.description],
+      ['added', 'route-log-new', 'initial user creation'],
+    )
+    assert.deepEqual([added.detail.modified_user_id, added.detail.nt_group_id], [id, gid])
+    assert.equal(added.detail.password, null)
+
+    const put = await inject('PUT', `/user/${id}`, {
+      first_name: 'Changed',
+      password: 'An0ther#Decent-Passw0rd',
+      current_password: userCase.password,
+    })
+    assert.equal(put.statusCode, 200, put.payload)
+    const edited = await lastEntry('user', id)
+    assert.equal(edited.entry.description, "changed first_name from 'Route' to 'Changed', changed password")
+    assert.equal(edited.detail.password, null)
+
+    await inject('PUT', `/user/${id}`, { gid: subGid })
+    assert.equal(
+      (await lastEntry('user', id)).entry.description,
+      'moved from route-log.example.com to sub.route-log.example.com',
+    )
+
+    assert.equal((await inject('DELETE', `/user/${id}`)).statusCode, 200)
+    const deleted = await lastEntry('user', id)
+    assert.deepEqual([deleted.entry.action, deleted.entry.description], ['deleted', 'deleted user'])
+  })
+
+  it('logs a nameserver through its life', async () => {
+    const ns = withoutId(nameserverCase)
+    const res = await inject('POST', '/nameserver', { ...ns, gid, name: 'log.ns.example.com.' })
+    assert.equal(res.statusCode, 201)
+    const id = res.result.nameserver[0].id
+    created.nameserver.push(id)
+
+    const added = await lastEntry('nameserver', id)
+    assert.deepEqual(
+      [added.entry.action, added.entry.title, added.entry.description],
+      ['added', 'log.ns.example.com.', 'initial nameserver creation'],
+    )
+    assert.ok(Number.isInteger(added.detail.export_type_id))
+    assert.equal(added.detail.address, '2.3.4.5')
+
+    await inject('PUT', `/nameserver/${id}`, { address: '2.3.4.6' })
+    assert.equal(
+      (await lastEntry('nameserver', id)).entry.description,
+      "changed address from '2.3.4.5' to '2.3.4.6'",
+    )
+
+    assert.equal((await inject('DELETE', `/nameserver/${id}`)).statusCode, 200)
+    const deleted = await lastEntry('nameserver', id)
+    assert.deepEqual([deleted.entry.action, deleted.entry.description], ['deleted', 'deleted nameserver'])
   })
 })
 
