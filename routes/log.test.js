@@ -5,6 +5,7 @@ import { init } from './index.js'
 import { storeType } from '../lib/config.js'
 import Group from '../lib/group/index.js'
 import Log from '../lib/log/index.js'
+import Mysql from '../lib/mysql.js'
 import Nameserver from '../lib/nameserver/index.js'
 import User from '../lib/user/index.js'
 import Zone from '../lib/zone/index.js'
@@ -315,6 +316,19 @@ describe('change history', { skip: storeType() !== 'mysql' && 'history is kept o
       res.result.log.map((e) => e.action),
       ['added', 'modified', 'deleted'],
     )
+  })
+
+  it("leaves out its users' changes to groups it doesn't cover", async () => {
+    // as a user moved here from group 1 would have left behind
+    await Mysql.execute(
+      `INSERT INTO nt_user_global_log (nt_user_id, timestamp, action, object, object_id, log_entry_id, title)
+        VALUES (?, UNIX_TIMESTAMP(), 'modified', 'group', 1, 0, 'elsewhere')`,
+      [gid],
+    )
+    const res = await inject('GET', `/log?uid=${gid}&limit=1000`)
+    assert.equal(res.statusCode, 200)
+    assert.ok(res.result.log.length > 0)
+    assert.ok(!res.result.log.some((e) => e.title === 'elsewhere'))
   })
 
   it("shows nothing of a group or zone it doesn't cover", async () => {
