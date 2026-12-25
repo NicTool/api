@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
-- fix(mysql): on localhost, connect by socket, so logins work after a restart #119
+- fix(mysql): store.serverPublicKey lets logins work after a MySQL restart
 - fix(zone_record): restoring a deleted record no longer returns 404 #118
 - feat(delegation): on MySQL, /delegation makes, changes and removes them #116
 - feat(delegation): on MySQL, zones and records delegated in NicTool 2 work #115
