@@ -1,6 +1,6 @@
 {
   "name": "@nictool/api",
-  "version": "3.0.5",
+  "version": "3.1.0",
   "description": "NicTool API",
   "main": "server.js",
   "type": "module",
