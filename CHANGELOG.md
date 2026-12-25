@@ -8,32 +8,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### [3.1.0] - 2026-12-25
 
-#### Added
-
-- limit password guesses (#126)
-- read the change history (#123)
-- make, change and remove delegations (#116)
-- honor NicTool 2 delegations (#115)
-
-#### Fixed
-
-- choose the TLS certificate predictably (#125)
-- remove cleartext login fall back (#122)
-- drop socket discovery; pin the server's RSA key instead (#121)
-- on localhost, connect by socket (#119)
-- restoring a deleted record no longer returns 404 (#118)
-
-#### Other
-
-- dep(validate): bump to 1.0.3 (#124)
-- test(delegation): name the permissions each POST grants (#117)
-- log: record group, user and nameserver changes as NicTool 2 does (#114)
-- log: record zone and record changes as NicTool 2 does (#113)
-- config: mint the jwt secret for a drop-in http section (#112)
-- user, zone_record: read NicTool 2 data that broke logins and lists (#111)
-- setup: create the first admin on a store with no users (#110)
-- enforce permissions and group scope on every route (#109)
-
 - feat(session): repeated wrong passwords from one client are refused #126
 - fix(config): api.json's TLS wins; a .pem without a key is never used #125
 - dep(validate): 1.0.3, so a delegation POST grants only what it names #124
