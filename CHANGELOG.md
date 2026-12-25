@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
+- fix(zone_record): restoring a deleted record no longer returns 404
 - feat(delegation): on MySQL, /delegation makes, changes and removes them #116
 - feat(delegation): on MySQL, zones and records delegated in NicTool 2 work #115
 - fix(user): destroying a user on MySQL removes its permissions #115

@@ -148,15 +148,14 @@ function ZoneRecordRoutes(server) {
       handler: async (request, h) => {
         const id = parseInt(request.params.id, 10)
         const access = await accessFor(request)
-        const [live] = await ZoneRecord.get({ id })
-        const found = await access.findRecord(live)
+        const found = await access.findRecord(await findRow(ZoneRecord, id))
 
         if (!found) {
           return h.response({ meta: { api: meta.api, msg: `I couldn't find that zone record` } }).code(404)
         }
 
         const changes = request.payload ?? {}
-        const current = { ...found.record, deleted: false }
+        const current = found.record
         access.requireRecordChange(current, found.grant, changes)
         if (found.grant.own && changes.zid !== undefined && changes.zid !== current.zid) {
           await access.requireRow(Zone, 'zone', changes.zid)
