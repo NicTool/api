@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
-- feat(log): zone and record changes are logged as NicTool 2 logs them
+- feat(log): zone and record changes are logged as NicTool 2 logs them #113
 - fix(config): a drop-in api.json with an http section gets a jwt secret #112
 - fix(user): NicTool 2 SHA-1 passwords work when logging in as user@group #111
 - fix(user): users with an empty first or last name no longer break lists #111
