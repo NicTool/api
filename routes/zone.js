@@ -2,6 +2,7 @@ import validate from '@nictool/validate'
 
 import Zone from '../lib/zone/index.js'
 import Group from '../lib/group/index.js'
+import Log from '../lib/log/index.js'
 import { meta } from '../lib/util.js'
 import { accessFor, findRow } from '../lib/access.js'
 
@@ -102,6 +103,7 @@ function ZoneRoutes(server) {
         const id = await Zone.create(zone, { skipDeadNameservers: defaulted })
 
         const zones = await Zone.get({ id })
+        if (zones[0]) await Log.zone(access.uid, { zone: zones[0] })
 
         return h
           .response({
@@ -136,6 +138,8 @@ function ZoneRoutes(server) {
         await Zone.put({ ...request.payload, id })
 
         const updated = await Zone.get({ id })
+        const after = await findRow(Zone, id)
+        if (after) await Log.zone(access.uid, { zone: after, previous: current })
         return h.response({ zone: updated, meta: { api: meta.api, msg: `the zone was updated` } }).code(200)
       },
     },
@@ -200,6 +204,8 @@ function ZoneRoutes(server) {
           id: zones[0].id,
           deleted: 1,
         })
+        const previous = { ...zones[0], deleted: request.query.deleted === true }
+        await Log.zone(access.uid, { zone: { ...previous, deleted: true }, previous })
 
         return h
           .response({

@@ -6,11 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
-- fix(config): a drop-in api.json with an http section still gets a jwt secret
-- fix(user): NicTool 2 SHA-1 passwords work when logging in as user@group
-- fix(user): users with an empty first or last name no longer break lists
-- fix(zone_record): records of deleted zones are left out of group-wide lists
-- feat: /setup creates the first admin on a store with no users
+- feat(log): zone and record changes are logged as NicTool 2 logs them
+- fix(config): a drop-in api.json with an http section gets a jwt secret #112
+- fix(user): NicTool 2 SHA-1 passwords work when logging in as user@group #111
+- fix(user): users with an empty first or last name no longer break lists #111
+- fix(zone_record): group-wide lists leave out records of deleted zones #111
+- feat: /setup creates the first admin on a store with no users #110
 - feat: every route enforces NicTool 2's permissions and group scope #109
 - feat: only permissions you hold can be granted or removed #109
 - fix(group, user): permissions can be set #109

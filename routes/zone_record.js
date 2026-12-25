@@ -2,8 +2,9 @@ import validate from '@nictool/validate'
 
 import ZoneRecord from '../lib/zone_record/index.js'
 import Zone from '../lib/zone/index.js'
+import Log from '../lib/log/index.js'
 import { meta } from '../lib/util.js'
-import { accessFor } from '../lib/access.js'
+import { accessFor, findRow } from '../lib/access.js'
 
 async function zoneRecordResponseFailAction(request, h, err) {
   const detail = err?.details?.find(
@@ -110,11 +111,12 @@ function ZoneRecordRoutes(server) {
       },
       handler: async (request, h) => {
         const access = await accessFor(request)
-        await access.requireRow(Zone, 'zone', request.payload.zid)
+        const zone = await access.requireRow(Zone, 'zone', request.payload.zid)
         access.require('zonerecord', 'create')
         const id = await ZoneRecord.create(request.payload)
 
         const zrs = await ZoneRecord.get({ id })
+        if (zrs[0]) await Log.zoneRecord(access.uid, { record: zrs[0], zone })
 
         return h
           .response({
@@ -157,6 +159,7 @@ function ZoneRecordRoutes(server) {
         await ZoneRecord.put({ ...changes, id })
 
         const updated = await ZoneRecord.get({ id })
+        await logRecordChange(access.uid, zrs[0], await findRow(ZoneRecord, id))
         return h
           .response({
             zone_record: updated,
@@ -206,6 +209,7 @@ function ZoneRecordRoutes(server) {
           id: zrs[0].id,
           deleted: true,
         })
+        await logRecordChange(access.uid, zrs[0], { ...deletedZrs[0], deleted: true })
 
         return h
           .response({
@@ -219,6 +223,12 @@ function ZoneRecordRoutes(server) {
       },
     },
   ])
+}
+
+async function logRecordChange(uid, previous, record) {
+  if (!record) return
+  const zone = await findRow(Zone, record.zid)
+  if (zone) await Log.zoneRecord(uid, { record, previous, zone })
 }
 
 export default ZoneRecordRoutes
