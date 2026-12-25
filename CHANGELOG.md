@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
+- feat(log): GET /log, /log/zone and /log/zone_record read the history
 - fix(mysql): cleartext login only with store.enableCleartextPlugin #122
 - fix(mysql): store.serverPublicKey lets logins work after a MySQL restart #121
 - fix(zone_record): restoring a deleted record no longer returns 404 #118

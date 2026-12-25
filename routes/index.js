@@ -21,6 +21,7 @@ import { SetupRoutes } from './setup.js'
 import { ZoneRoutes } from './zone.js'
 import { ZoneRecordRoutes } from './zone_record.js'
 import { DelegationRoutes } from './delegation.js'
+import { LogRoutes } from './log.js'
 
 let server
 
@@ -139,6 +140,7 @@ async function setup() {
   ZoneRoutes(server)
   ZoneRecordRoutes(server)
   DelegationRoutes(server)
+  LogRoutes(server)
 
   server.route({
     method: '*',
