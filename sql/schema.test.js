@@ -8,26 +8,14 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, it, before, after } from 'node:test'
 
-import mysql from 'mysql2/promise'
-
-import Config from '../lib/config.js'
+import Mysql from '../lib/mysql.js'
 
 const sqlDir = fileURLToPath(new URL('./', import.meta.url))
-
-async function connOpts() {
-  const { socketPath, ...cfg } = await Config.get('mysql')
-  return {
-    ...cfg,
-    ...(socketPath ? { socketPath } : {}),
-    connectTimeout: 4000,
-    multipleStatements: true,
-  }
-}
 
 let conn = null
 
 before(async () => {
-  conn = await mysql.createConnection(await connOpts())
+  conn = await Mysql.open({ connectTimeout: 4000, multipleStatements: true })
 })
 
 after(async () => {
