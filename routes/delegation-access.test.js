@@ -35,11 +35,7 @@ async function cleanup() {
     await ZoneRecord.destroy({ zid })
     await Zone.destroy({ id: zid })
   }
-  for (const uid of [delegate, limited]) {
-    // User.destroy leaves the user's nt_perm row behind
-    await Mysql.execute('DELETE FROM nt_perm WHERE nt_user_id = ?', [uid])
-    await User.destroy({ id: uid })
-  }
+  for (const uid of [delegate, limited]) await User.destroy({ id: uid })
   for (const gid of [owner, delegate]) await Group.destroy({ id: gid })
 }
 
