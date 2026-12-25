@@ -5,6 +5,7 @@ import Delegation from '../lib/delegation/index.js'
 import { PERM_FIELDS } from '../lib/delegation/store/base.js'
 import Group from '../lib/group/index.js'
 import Log from '../lib/log/index.js'
+import User from '../lib/user/index.js'
 import { StoreInvalidError } from '../lib/store/error.js'
 import { meta } from '../lib/util.js'
 
@@ -23,6 +24,21 @@ async function requireLive({ gid }, { zone, record }, verb) {
   const group = await findRow(Group, gid)
   if (group?.deleted) throw new StoreInvalidError(`can't ${verb} a delegation to a deleted group`)
   if ((record ?? zone).deleted) throw new StoreInvalidError(`can't ${verb} a delegation of a deleted object`)
+}
+
+/**
+ * The delegations passed on from this one: of the same object, to groups below
+ * its group, made by users in its group or below.
+ */
+async function passedOn(key) {
+  const below = await Group.subgroupGids(key.gid)
+  const onward = []
+  for (const row of await Delegation.get({ oid: key.oid, type: key.type })) {
+    if (row.gid === key.gid || !below.includes(row.gid)) continue
+    const by = await findRow(User, row.delegated_by_id)
+    if (by && below.includes(by.gid)) onward.push(row)
+  }
+  return onward
 }
 
 const logChange = (access, change, object) =>
@@ -49,17 +65,20 @@ function DelegationRoutes(server) {
         const { gid, oid, type } = request.query
         const args = { gid, oid, type }
 
+        let ownsObject = false
         if (oid !== undefined) {
           if (type === undefined) throw new StoreInvalidError('a delegation lookup by oid needs its type')
-          await access.requireDelegable(type, oid)
+          ownsObject = Boolean((await access.requireDelegable(type, oid)).grant.own)
         } else {
           args.gid = gid ?? access.gid
           access.requireGroup(args.gid)
         }
+        // only the owner sees where else its object was delegated
+        const delegation = (await Delegation.get(args)).filter((row) => ownsObject || access.covers(row.gid))
 
         return h
           .response({
-            delegation: await Delegation.get(args),
+            delegation,
             meta: { api: meta.api, msg: `here are the delegations` },
           })
           .code(200)
@@ -120,9 +139,18 @@ function DelegationRoutes(server) {
         if (!previous) return notFound(h)
         await requireLive(key, object, 'change')
 
-        await Delegation.put(key, access.grantable(key.type, object.grant, permsIn(request.payload)))
+        const perms = access.grantable(key.type, object.grant, permsIn(request.payload))
+        await Delegation.put(key, perms)
         const delegation = await Delegation.get(key)
         await logChange(access, { delegation: delegation[0], previous }, object)
+
+        // what was passed on keeps no more than it came from
+        const lowered = Object.fromEntries(Object.entries(perms).filter(([, value]) => value === false))
+        for (const onward of await passedOn(key)) {
+          if (!Object.keys(lowered).some((field) => onward[field])) continue
+          await Delegation.put(keyOf(onward), lowered)
+          await logChange(access, { delegation: { ...onward, ...lowered }, previous: onward }, object)
+        }
 
         return h.response({ delegation, meta: { api: meta.api, msg: `I changed that delegation` } }).code(200)
       },
@@ -154,8 +182,10 @@ function DelegationRoutes(server) {
         if (!previous) return notFound(h)
         await requireLive(key, object, 'remove')
 
-        await Delegation.delete(key)
-        await logChange(access, { delegation: previous, removed: true }, object)
+        for (const removed of [previous, ...(await passedOn(key))]) {
+          await Delegation.delete(keyOf(removed))
+          await logChange(access, { delegation: removed, removed: true }, object)
+        }
 
         return h
           .response({ delegation: [], meta: { api: meta.api, msg: `I removed that delegation` } })

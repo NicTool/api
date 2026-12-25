@@ -13,8 +13,8 @@ import groupCase from './test/group.json' with { type: 'json' }
 import userCase from './test/user.json' with { type: 'json' }
 import zoneCase from './test/zone.json' with { type: 'json' }
 
-// owns: the zone's group; to: a subgroup it delegates to; onward: below that
-const groups = { owns: 5140, to: 5141, onward: 5142, deleted: 5143 }
+// owns: the zone's group; to and sibling: subgroups it delegates to; onward: below to
+const groups = { owns: 5140, to: 5141, onward: 5142, deleted: 5143, sibling: 5145 }
 const users = { owner: 5140, delegate: 5141, limited: 5144 }
 const zones = { live: 5140, deleted: 5141 }
 const recordId = 5140
@@ -35,7 +35,8 @@ async function cleanup() {
     await Zone.destroy({ id: zid })
   }
   for (const uid of Object.values(users)) await User.destroy({ id: uid })
-  for (const gid of [groups.onward, groups.to, groups.deleted, groups.owns]) await Group.destroy({ id: gid })
+  for (const gid of [groups.onward, groups.to, groups.deleted, groups.sibling, groups.owns])
+    await Group.destroy({ id: gid })
 }
 
 const as = (who, method, url, payload) => server.inject({ method, url, headers: headers[who], payload })
@@ -60,6 +61,7 @@ describe(
         [groups.to, groups.owns],
         [groups.onward, groups.to],
         [groups.deleted, groups.owns],
+        [groups.sibling, groups.owns],
       ]) {
         await Group.create({ ...groupCase, id: gid, parent_gid: parent, name: groupName(gid) })
       }
@@ -194,14 +196,40 @@ describe(
       assert.equal(onward.zone_perm_add_records, true)
     })
 
-    it('removes a delegation by its owner, or by a group it reaches with perm_delete', async () => {
-      assert.equal((await as('delegate', 'DELETE', query(zoneDelegation(groups.onward)))).statusCode, 200)
-      assert.equal((await as('owner', 'DELETE', query(zoneDelegation(groups.to)))).statusCode, 200)
-      assert.equal((await as('owner', 'DELETE', query(zoneDelegation(groups.to)))).statusCode, 404)
+    const delegatedTo = async (who) =>
+      (await as(who, 'GET', `/delegation?type=ZONE&oid=${zones.live}`)).result.delegation
+
+    it('shows others only the delegations to their own groups', async () => {
+      assert.equal((await as('owner', 'POST', '/delegation', zoneDelegation(groups.sibling))).statusCode, 201)
       assert.deepEqual(
-        (await as('owner', 'GET', `/delegation?type=ZONE&oid=${zones.live}`)).result.delegation,
-        [],
+        (await delegatedTo('owner')).map((d) => d.gid),
+        [groups.to, groups.onward, groups.sibling],
       )
+      assert.deepEqual(
+        (await delegatedTo('delegate')).map((d) => d.gid),
+        [groups.to, groups.onward],
+      )
+    })
+
+    it('lowers what was passed on when its source is lowered', async () => {
+      const lower = zoneDelegation(groups.to, { zone_perm_add_records: false })
+      assert.equal((await as('owner', 'PUT', '/delegation', lower)).statusCode, 200)
+      const byGroup = Object.fromEntries((await delegatedTo('owner')).map((d) => [d.gid, d]))
+      assert.equal(byGroup[groups.onward].zone_perm_add_records, false)
+      assert.equal(byGroup[groups.sibling].zone_perm_add_records, true, 'the owner made that one')
+      const logged = (await globalLog(groups.onward)).at(-1)
+      assert.equal(logged.description, "changed zone_perm_add_records from '1' to '0'")
+    })
+
+    it('removes a delegation, and what was passed on from it, by its owner or a group it reaches with perm_delete', async () => {
+      assert.equal((await as('delegate', 'DELETE', query(zoneDelegation(groups.to)))).statusCode, 200)
+      assert.deepEqual(
+        (await delegatedTo('owner')).map((d) => d.gid),
+        [groups.sibling],
+      )
+      assert.equal((await globalLog(groups.onward)).at(-1).action, 'removed delegation')
+      assert.equal((await as('owner', 'DELETE', query(zoneDelegation(groups.sibling)))).statusCode, 200)
+      assert.equal((await as('owner', 'DELETE', query(zoneDelegation(groups.to)))).statusCode, 404)
 
       const removed = (await globalLog(groups.to)).at(-1)
       assert.equal(removed.action, 'removed delegation')
