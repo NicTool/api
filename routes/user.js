@@ -3,7 +3,8 @@ import validate from '@nictool/validate'
 import User from '../lib/user/index.js'
 import Credentials from '../lib/user/credentials.js'
 import { meta } from '../lib/util.js'
-import { accessFor } from '../lib/access.js'
+import { accessFor, findRow } from '../lib/access.js'
+import Log from '../lib/log/index.js'
 
 const editorIsAdmin = (request) => User.isAdmin(request.auth.credentials.user.id)
 
@@ -127,6 +128,7 @@ function UserRoutes(server) {
         }
 
         const users = await User.get({ id: uid })
+        await Log.user(access.uid, { user: users[0] })
         const group = { id: users[0].gid }
         delete users[0].gid
 
@@ -182,9 +184,15 @@ function UserRoutes(server) {
           Object.assign(args, await Credentials.forStorage(args.password))
         }
 
+        const previous = await findRow(User, id)
         await User.put(args)
 
         const users = await User.get({ id })
+        await Log.user(access.uid, async () => ({
+          user: await findRow(User, id),
+          previous,
+          passwordChanged: Boolean(args.password),
+        }))
         if (!users.length) {
           return h.response({ meta: { api: meta.api, msg: `user not found` } }).code(404)
         }
@@ -228,6 +236,7 @@ function UserRoutes(server) {
         }
 
         await User.delete({ id: users[0].id })
+        await Log.user(access.uid, { user: { ...users[0], deleted: true }, previous: users[0] })
 
         delete users[0].gid
 
