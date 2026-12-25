@@ -3,6 +3,7 @@ import { after, before, describe, it } from 'node:test'
 
 import { init } from './index.js'
 import { storeType } from '../lib/config.js'
+import Delegation from '../lib/delegation/index.js'
 import Group from '../lib/group/index.js'
 import Mysql from '../lib/mysql.js'
 import User from '../lib/user/index.js'
@@ -222,6 +223,8 @@ describe(
     })
 
     it('removes a delegation, and what was passed on from it, by its owner or a group it reaches with perm_delete', async () => {
+      // a delegator who can't be found any more counts as having passed it on
+      await Mysql.execute('UPDATE nt_delegate SET delegated_by_id = 0 WHERE nt_group_id = ?', [groups.onward])
       assert.equal((await as('delegate', 'DELETE', query(zoneDelegation(groups.to)))).statusCode, 200)
       assert.deepEqual(
         (await delegatedTo('owner')).map((d) => d.gid),
@@ -234,6 +237,16 @@ describe(
       const removed = (await globalLog(groups.to)).at(-1)
       assert.equal(removed.action, 'removed delegation')
       assert.equal(removed.description, 'removed delegation')
+    })
+
+    it('refuses to pass on a delegation removed since it was checked', async () => {
+      const onward = {
+        ...zoneDelegation(groups.onward),
+        delegated_by_id: users.delegate,
+        delegated_by_name: 'd',
+      }
+      await assert.rejects(Delegation.create(onward, { from: groups.to }), { code: 'STORE_CONFLICT' })
+      assert.deepEqual(await Delegation.get(zoneDelegation(groups.onward)), [])
     })
 
     it('delegates a record without the zone permissions', async () => {

@@ -28,15 +28,17 @@ async function requireLive({ gid }, { zone, record }, verb) {
 
 /**
  * The delegations passed on from this one: of the same object, to groups below
- * its group, made by users in its group or below.
+ * its group. One the object's owner made directly is left alone; a delegator
+ * since removed or moved counts as having passed it on.
  */
-async function passedOn(key) {
+const passedOn = (key, ownerGid) => async () => {
   const below = await Group.subgroupGids(key.gid)
   const onward = []
   for (const row of await Delegation.get({ oid: key.oid, type: key.type })) {
     if (row.gid === key.gid || !below.includes(row.gid)) continue
     const by = await findRow(User, row.delegated_by_id)
-    if (by && below.includes(by.gid)) onward.push(row)
+    const byOwner = by && !by.deleted && (await Group.subgroupGids(by.gid)).includes(ownerGid)
+    if (!byOwner) onward.push(row)
   }
   return onward
 }
@@ -104,12 +106,10 @@ function DelegationRoutes(server) {
         await requireLive(key, object, 'make')
 
         const perms = access.grantable(key.type, object.grant, permsIn(request.payload))
-        await Delegation.create({
-          ...key,
-          ...perms,
-          delegated_by_id: access.uid,
-          delegated_by_name: access.username,
-        })
+        await Delegation.create(
+          { ...key, ...perms, delegated_by_id: access.uid, delegated_by_name: access.username },
+          { from: object.grant.own ? undefined : access.gid },
+        )
         const delegation = await Delegation.get(key)
         await logChange(access, { delegation: delegation[0] }, object)
 
@@ -140,16 +140,13 @@ function DelegationRoutes(server) {
         await requireLive(key, object, 'change')
 
         const perms = access.grantable(key.type, object.grant, permsIn(request.payload))
-        await Delegation.put(key, perms)
+        // what was passed on keeps no more than it came from
+        const lowered = await Delegation.put(key, perms, passedOn(key, object.zone.gid))
         const delegation = await Delegation.get(key)
         await logChange(access, { delegation: delegation[0], previous }, object)
-
-        // what was passed on keeps no more than it came from
-        const lowered = Object.fromEntries(Object.entries(perms).filter(([, value]) => value === false))
-        for (const onward of await passedOn(key)) {
-          if (!Object.keys(lowered).some((field) => onward[field])) continue
-          await Delegation.put(keyOf(onward), lowered)
-          await logChange(access, { delegation: { ...onward, ...lowered }, previous: onward }, object)
+        for (const onward of lowered) {
+          const [now] = await Delegation.get(keyOf(onward))
+          await logChange(access, { delegation: now, previous: onward }, object)
         }
 
         return h.response({ delegation, meta: { api: meta.api, msg: `I changed that delegation` } }).code(200)
@@ -182,8 +179,8 @@ function DelegationRoutes(server) {
         if (!previous) return notFound(h)
         await requireLive(key, object, 'remove')
 
-        for (const removed of [previous, ...(await passedOn(key))]) {
-          await Delegation.delete(keyOf(removed))
+        const onward = await Delegation.delete(key, passedOn(key, object.zone.gid))
+        for (const removed of [previous, ...onward]) {
           await logChange(access, { delegation: removed, removed: true }, object)
         }
 
