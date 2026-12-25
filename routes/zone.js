@@ -138,8 +138,7 @@ function ZoneRoutes(server) {
         await Zone.put({ ...request.payload, id })
 
         const updated = await Zone.get({ id })
-        const after = await findRow(Zone, id)
-        if (after) await Log.zone(access.uid, { zone: after, previous: current })
+        await Log.zone(access.uid, async () => ({ zone: await findRow(Zone, id), previous: current }))
         return h.response({ zone: updated, meta: { api: meta.api, msg: `the zone was updated` } }).code(200)
       },
     },

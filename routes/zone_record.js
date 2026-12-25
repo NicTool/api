@@ -159,7 +159,7 @@ function ZoneRecordRoutes(server) {
         await ZoneRecord.put({ ...changes, id })
 
         const updated = await ZoneRecord.get({ id })
-        await logRecordChange(access.uid, zrs[0], await findRow(ZoneRecord, id))
+        await logRecordChange(access.uid, zrs[0], () => findRow(ZoneRecord, id))
         return h
           .response({
             zone_record: updated,
@@ -209,7 +209,7 @@ function ZoneRecordRoutes(server) {
           id: zrs[0].id,
           deleted: true,
         })
-        await logRecordChange(access.uid, zrs[0], { ...deletedZrs[0], deleted: true })
+        await logRecordChange(access.uid, zrs[0], () => deletedZrs[0] && { ...deletedZrs[0], deleted: true })
 
         return h
           .response({
@@ -225,10 +225,11 @@ function ZoneRecordRoutes(server) {
   ])
 }
 
-async function logRecordChange(uid, previous, record) {
-  if (!record) return
-  const zone = await findRow(Zone, record.zid)
-  if (zone) await Log.zoneRecord(uid, { record, previous, zone })
+function logRecordChange(uid, previous, findRecord) {
+  return Log.zoneRecord(uid, async () => {
+    const record = await findRecord()
+    return { record, previous, zone: record && (await findRow(Zone, record.zid)) }
+  })
 }
 
 export default ZoneRecordRoutes
