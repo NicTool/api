@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ### Unreleased
 
 - fix(config): api.json's TLS wins; a .pem without a key is never used #125
+- dep(validate): 1.0.3, so a delegation POST grants only what it names #124
 - feat(log): GET /log, /log/zone and /log/zone_record read the history #123
 - fix(mysql): cleartext login only with store.enableCleartextPlugin #122
 - fix(mysql): store.serverPublicKey lets logins work after a MySQL restart #121
