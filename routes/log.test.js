@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 
 import { init } from './index.js'
+import { storeType } from '../lib/config.js'
 import Group from '../lib/group/index.js'
 import Log from '../lib/log/index.js'
 import User from '../lib/user/index.js'
@@ -33,46 +34,43 @@ async function cleanup() {
   await Group.destroy({ id: gid })
 }
 
-before(async () => {
-  await cleanup()
-  await Group.create({ ...groupCase, id: gid, name: 'route-log.example.com' })
-  await Group.create({ ...groupCase, id: subGid, parent_gid: gid, name: 'sub.route-log.example.com' })
-  await User.create({
-    ...userCase,
-    id: gid,
-    gid,
-    email: 'route-log@example.com',
-    username: `route-log-${gid}`,
-  })
-  server = await init()
-  const res = await server.inject({
-    method: 'POST',
-    url: '/session',
-    payload: { username: `route-log-${gid}@route-log.example.com`, password: userCase.password },
-  })
-  headers = { Authorization: `Bearer ${res.result.session.token}` }
-})
-
-after(async () => {
-  await cleanup()
-  if (server) await server.stop()
-  else await ZoneRecord.disconnect()
-})
-
 const inject = (method, url, payload) => server.inject({ method, url, headers, payload })
 
 // the newest entry for this object, with the detail row it points to
 async function lastEntry(object, id) {
   const entries = await Log.find('user_global_log', { nt_user_id: gid, object, object_id: id })
   const entry = entries.at(-1)
-  const key = `nt_${object}_log_id`
-  const [detail] = (await Log.find(`${object}_log`, { [`nt_${object}_id`]: id })).filter(
-    (row) => (row[key] ?? row.id) === entry.log_entry_id,
-  )
+  const [detail] = await Log.find(`${object}_log`, { [`nt_${object}_log_id`]: entry.log_entry_id })
   return { entry, detail, count: entries.length }
 }
 
-describe('change history', () => {
+describe('change history', { skip: storeType() !== 'mysql' && 'history is kept only on MySQL' }, () => {
+  before(async () => {
+    await cleanup()
+    await Group.create({ ...groupCase, id: gid, name: 'route-log.example.com' })
+    await Group.create({ ...groupCase, id: subGid, parent_gid: gid, name: 'sub.route-log.example.com' })
+    await User.create({
+      ...userCase,
+      id: gid,
+      gid,
+      email: 'route-log@example.com',
+      username: `route-log-${gid}`,
+    })
+    server = await init()
+    const res = await server.inject({
+      method: 'POST',
+      url: '/session',
+      payload: { username: `route-log-${gid}@route-log.example.com`, password: userCase.password },
+    })
+    headers = { Authorization: `Bearer ${res.result.session.token}` }
+  })
+
+  after(async () => {
+    await cleanup()
+    if (server) await server.stop()
+    else await ZoneRecord.disconnect()
+  })
+
   it('logs a new zone', async () => {
     const zone = { ...zoneCase }
     delete zone.id
@@ -152,5 +150,12 @@ describe('change history', () => {
     assert.equal((await inject('DELETE', `/zone/${zid}`)).statusCode, 200)
     const { entry } = await lastEntry('zone', zid)
     assert.deepEqual([entry.action, entry.description], ['deleted', 'deleted zone'])
+  })
+})
+
+describe('change history on a file store', { skip: storeType() === 'mysql' }, () => {
+  it('is not kept', async () => {
+    await Log.zone(1, { zone: { id: 1, gid: 1, zone: 'nolog.example.com' } })
+    assert.deepEqual(await Log.find('user_global_log'), [])
   })
 })
