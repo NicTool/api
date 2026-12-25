@@ -56,6 +56,50 @@ describe('session routes', () => {
     assert.equal(res.statusCode, 401)
   })
 
+  const attempt = (password, remoteAddress, { username = login.username, headers } = {}) =>
+    server.inject({
+      method: 'POST',
+      url: '/session',
+      remoteAddress,
+      headers,
+      payload: { username, password },
+    })
+
+  it('refuses a login after too many failures, from that address only', async () => {
+    for (let i = 0; i < 10; i++) assert.equal((await attempt('wrong', '192.0.2.9')).statusCode, 401)
+
+    const refused = await attempt(userCase.password, '192.0.2.9')
+    assert.equal(refused.statusCode, 429)
+    assert.ok(Number(refused.headers['retry-after']) > 0)
+    assert.equal((await attempt(userCase.password, '192.0.2.10')).statusCode, 200)
+  })
+
+  it('counts parallel guesses before checking any', async () => {
+    const codes = (await Promise.all(Array.from({ length: 20 }, () => attempt('wrong', '192.0.2.11')))).map(
+      (res) => res.statusCode,
+    )
+    assert.equal(codes.filter((code) => code === 401).length, 10)
+    assert.equal(codes.filter((code) => code === 429).length, 10)
+  })
+
+  it('counts every spelling of the account together', async () => {
+    const shouted = login.username.toUpperCase()
+    for (let i = 0; i < 10; i++) {
+      const username = i % 2 ? shouted : login.username
+      assert.equal((await attempt('wrong', '192.0.2.12', { username })).statusCode, 401)
+    }
+    assert.equal((await attempt(userCase.password, '192.0.2.12')).statusCode, 429)
+  })
+
+  it("counts per client behind the server's proxy", async () => {
+    const via = (client) => ({ headers: { 'x-forwarded-for': client } })
+    for (let i = 0; i < 10; i++) {
+      assert.equal((await attempt('wrong', '127.0.0.1', via('192.0.2.13'))).statusCode, 401)
+    }
+    assert.equal((await attempt(userCase.password, '127.0.0.1', via('192.0.2.13'))).statusCode, 429)
+    assert.equal((await attempt(userCase.password, '127.0.0.1', via('192.0.2.14'))).statusCode, 200)
+  })
+
   it('logs in and refreshes activity when session writes fail', async () => {
     mock.method(console, 'error', () => {})
     mock.method(Session, 'expire', async () => {

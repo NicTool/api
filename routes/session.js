@@ -5,11 +5,13 @@ import Jwt from '@hapi/jwt'
 
 import User from '../lib/user/index.js'
 import Session from '../lib/session/index.js'
+import { clientAddress, loginIdentity, loginLimit } from '../lib/login-limit.js'
 import { maxAgeSec, newSessionValue, timeSkewSec } from '../lib/session/v3.js'
 
 import { meta } from '../lib/util.js'
 
 const httpCfg = await Config.get('http')
+const limit = loginLimit(httpCfg.login)
 
 function SessionRoutes(server) {
   server.route([
@@ -52,10 +54,25 @@ function SessionRoutes(server) {
         tags: ['api'],
       },
       handler: async (request, h) => {
-        const account = await User.authenticate(request.payload)
-        if (!account) {
-          return h.response({ err: 'Invalid authentication' }).code(401)
+        const address = clientAddress(request, httpCfg.trustedProxies)
+        const identity = loginIdentity(request.payload.username, httpCfg.group ?? 'NicTool')
+        const wait = limit.attempt(address, identity)
+        if (wait) {
+          return h
+            .response({ err: 'Too many failed logins, try again later' })
+            .code(429)
+            .header('Retry-After', wait)
         }
+
+        let account
+        try {
+          account = await User.authenticate(request.payload)
+        } catch (err) {
+          limit.release(address, identity)
+          throw err
+        }
+        if (!account) return h.response({ err: 'Invalid authentication' }).code(401)
+        limit.release(address, identity)
 
         const now = parseInt(Date.now() / 1000, 10)
         await Session.expire({ uid: account.user.id, before: now - maxAgeSec - timeSkewSec }).catch((err) => {

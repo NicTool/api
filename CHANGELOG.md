@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
+- feat(session): repeated wrong passwords from one client are refused #126
 - fix(config): api.json's TLS wins; a .pem without a key is never used #125
 - dep(validate): 1.0.3, so a delegation POST grants only what it names #124
 - feat(log): GET /log, /log/zone and /log/zone_record read the history #123
