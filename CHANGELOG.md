@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
-- fix(mysql): cleartext login only with store.enableCleartextPlugin
+- fix(mysql): cleartext login only with store.enableCleartextPlugin #122
 - fix(mysql): store.serverPublicKey lets logins work after a MySQL restart #121
 - fix(zone_record): restoring a deleted record no longer returns 404 #118
 - feat(delegation): on MySQL, /delegation makes, changes and removes them #116
