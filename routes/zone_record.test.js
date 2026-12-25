@@ -134,6 +134,18 @@ describe('zone_record routes', () => {
     assert.equal(res.result.zone_record[0].description, 'updated')
   })
 
+  it('PUT /zone_record/{id} restores a deleted record', async () => {
+    const id = createdZoneRecordIds[0]
+    const send = (method, payload) =>
+      server.inject({ method, url: `/zone_record/${id}`, headers: auth.headers, payload })
+    assert.equal((await send('DELETE')).statusCode, 200)
+
+    const res = await send('PUT', { deleted: false })
+    assert.equal(res.statusCode, 200)
+    assert.equal(res.result.zone_record[0].id, id)
+    assert.equal(res.result.zone_record[0].description, 'updated')
+  })
+
   it('POST /zone_record accepts omitted ttl and stores 0', async () => {
     const res = await server.inject({
       method: 'POST',

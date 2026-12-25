@@ -199,5 +199,11 @@ describe(
       assert.equal((await as('POST', '/zone_record', record)).statusCode, 403)
       assert.equal((await as('PUT', `/zone/${zones.whole}`, { description: 'by limited' })).statusCode, 200)
     })
+
+    it("restores a record only where the zone's delegation allows deleting records", async () => {
+      await ZoneRecord.delete({ id: records.whole })
+      assert.equal((await inject('PUT', `/zone_record/${records.whole}`, { deleted: false })).statusCode, 403)
+      await ZoneRecord.delete({ id: records.whole, deleted: false })
+    })
   },
 )
