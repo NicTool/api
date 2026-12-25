@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
+- fix(config): a drop-in api.json with an http section still gets a jwt secret
 - fix(user): NicTool 2 SHA-1 passwords work when logging in as user@group
 - fix(user): users with an empty first or last name no longer break lists
 - fix(zone_record): records of deleted zones are left out of group-wide lists
