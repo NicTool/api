@@ -47,11 +47,17 @@ function ZoneRoutes(server) {
 
         const access = await accessFor(request)
         getArgs.gid = await access.gidsWithin(getArgs.gid, request.query.include_subgroups === true)
+        // NicTool 2 lists a group's delegated zones with its own
+        const { zones: delegated } = await access.delegatedScope()
+        const alsoDelegated = delegated.length ? { also_id: delegated } : {}
+        const also = getArgs.gid.includes(access.gid) ? alsoDelegated : {}
+        Object.assign(getArgs, also)
 
         const countArgs = {
           deleted,
           ...(getArgs.id ? { id: getArgs.id } : {}),
           gid: getArgs.gid,
+          ...also,
           ...(getArgs.search ? { search: getArgs.search } : {}),
           ...(getArgs.zone_like ? { zone_like: getArgs.zone_like } : {}),
           ...(getArgs.description_like ? { description_like: getArgs.description_like } : {}),
@@ -60,7 +66,12 @@ function ZoneRoutes(server) {
         const [zones, filtered, total] = await Promise.all([
           Zone.get(getArgs),
           Zone.count(countArgs),
-          Zone.count({ deleted, gid: access.gids, ...(getArgs.id ? { id: getArgs.id } : {}) }),
+          Zone.count({
+            deleted,
+            gid: access.gids,
+            ...alsoDelegated,
+            ...(getArgs.id ? { id: getArgs.id } : {}),
+          }),
         ])
 
         return h
@@ -131,8 +142,8 @@ function ZoneRoutes(server) {
       handler: async (request, h) => {
         const id = parseInt(request.params.id, 10)
         const access = await accessFor(request)
-        const current = await access.requireRow(Zone, 'zone', id)
-        access.requireChange('zone', current, request.payload ?? {})
+        const { zone: current, grant } = await access.requireZone(id)
+        access.requireZoneChange(current, grant, request.payload ?? {})
         await access.requireNameservers(request.payload?.nameservers, current.nameservers)
 
         await Zone.put({ ...request.payload, id })
@@ -156,7 +167,7 @@ function ZoneRoutes(server) {
 
         const access = await accessFor(request)
         const zone = await findRow(Zone, zid)
-        const nsRows = zone && access.covers(zone.gid) ? await Zone.nameserversFor(zid) : []
+        const nsRows = zone && (await access.zoneGrant(zone)) ? await Zone.nameserversFor(zid) : []
 
         const ns = nsRows.map((row) => {
           const zoneFqdn = row.zone.endsWith('.') ? row.zone : `${row.zone}.`
