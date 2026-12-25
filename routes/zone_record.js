@@ -47,9 +47,13 @@ function ZoneRecordRoutes(server) {
       handler: async (request, h) => {
         const deleted = request.query.deleted === true ? 1 : 0
         const access = await accessFor(request)
+        const { wholeZones, records } = await access.delegatedScope()
+        // a zone delegated whole brings all its records, a record delegated alone only itself
+        const also = wholeZones.length || records.length ? { also: { zid: wholeZones, id: records } } : {}
         const getArgs = {
           deleted,
           gid: access.gids,
+          ...also,
           limit: Number.isInteger(request.query.limit) ? request.query.limit : 1000,
         }
         if (request.params.id) getArgs.id = parseInt(request.params.id, 10)
@@ -69,10 +73,11 @@ function ZoneRecordRoutes(server) {
         const countArgs = {
           deleted,
           gid: access.gids,
+          ...also,
           ...scope,
           ...(getArgs.search ? { search: getArgs.search } : {}),
         }
-        const totalArgs = { deleted, gid: access.gids, ...scope }
+        const totalArgs = { deleted, gid: access.gids, ...also, ...scope }
 
         const [zrs, filtered, total] = await Promise.all([
           ZoneRecord.get(getArgs),
@@ -111,8 +116,7 @@ function ZoneRecordRoutes(server) {
       },
       handler: async (request, h) => {
         const access = await accessFor(request)
-        const zone = await access.requireRow(Zone, 'zone', request.payload.zid)
-        access.require('zonerecord', 'create')
+        const zone = await access.requireRecordCreate(request.payload.zid)
         const id = await ZoneRecord.create(request.payload)
 
         const zrs = await ZoneRecord.get({ id })
@@ -144,22 +148,24 @@ function ZoneRecordRoutes(server) {
       handler: async (request, h) => {
         const id = parseInt(request.params.id, 10)
         const access = await accessFor(request)
-        const zrs = await ZoneRecord.get({ id, gid: access.gids })
+        const [live] = await ZoneRecord.get({ id })
+        const found = await access.findRecord(live)
 
-        if (zrs.length === 0) {
+        if (!found) {
           return h.response({ meta: { api: meta.api, msg: `I couldn't find that zone record` } }).code(404)
         }
 
         const changes = request.payload ?? {}
-        access.requireChange('zonerecord', { ...zrs[0], deleted: false }, changes)
-        if (changes.zid !== undefined && changes.zid !== zrs[0].zid) {
+        const current = { ...found.record, deleted: false }
+        access.requireRecordChange(current, found.grant, changes)
+        if (found.grant.own && changes.zid !== undefined && changes.zid !== current.zid) {
           await access.requireRow(Zone, 'zone', changes.zid)
           access.require('zonerecord', 'create')
         }
         await ZoneRecord.put({ ...changes, id })
 
         const updated = await ZoneRecord.get({ id })
-        await logRecordChange(access.uid, zrs[0], () => findRow(ZoneRecord, id))
+        await logRecordChange(access.uid, found.record, () => findRow(ZoneRecord, id))
         return h
           .response({
             zone_record: updated,
@@ -183,12 +189,12 @@ function ZoneRecordRoutes(server) {
       handler: async (request, h) => {
         const access = await accessFor(request)
         const zrs = await ZoneRecord.get({
-          gid: access.gids,
           deleted: request.query.deleted === true ? 1 : 0,
           id: parseInt(request.params.id, 10),
         })
+        const found = await access.findRecord(zrs[0])
 
-        if (zrs.length === 0) {
+        if (!found) {
           return h
             .response({
               meta: {
@@ -199,7 +205,7 @@ function ZoneRecordRoutes(server) {
             .code(404)
         }
 
-        access.require('zonerecord', 'delete')
+        access.requireRecordDelete(found.grant)
         await ZoneRecord.delete({
           id: zrs[0].id,
           deleted: 1,

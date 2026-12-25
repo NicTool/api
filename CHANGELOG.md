@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
+- feat(delegation): on MySQL, zones and records delegated in NicTool 2 work #115
+- fix(user): destroying a user on MySQL removes its permissions #115
 - feat(log): on MySQL, group, user and nameserver changes are logged too #114
 - feat(log): on MySQL, zone and record changes are logged as NicTool 2 does #113
 - fix(config): a drop-in api.json with an http section gets a jwt secret #112
