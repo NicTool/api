@@ -5,6 +5,7 @@ import { init } from './index.js'
 import { storeType } from '../lib/config.js'
 import Group from '../lib/group/index.js'
 import Log from '../lib/log/index.js'
+import Mysql from '../lib/mysql.js'
 import Nameserver from '../lib/nameserver/index.js'
 import User from '../lib/user/index.js'
 import Zone from '../lib/zone/index.js'
@@ -277,10 +278,86 @@ describe('change history', { skip: storeType() !== 'mysql' && 'history is kept o
     const deleted = await lastEntry('nameserver', id)
     assert.deepEqual([deleted.entry.action, deleted.entry.description], ['deleted', 'deleted nameserver'])
   })
+
+  it('reads the global log, newest first and a page at a time', async () => {
+    const res = await inject('GET', `/log?uid=${gid}&limit=3`)
+    assert.equal(res.statusCode, 200)
+    const { log, meta } = res.result
+    assert.equal(log.length, 3)
+    assert.ok(meta.pagination.total > 3)
+    assert.ok(log.every((e) => e.user === `route-log-${gid}` && e.group_name === 'route-log.example.com'))
+    assert.ok(log[0].id > log[1].id && log[1].id > log[2].id)
+
+    const next = await inject('GET', `/log?uid=${gid}&limit=3&offset=3`)
+    assert.ok(next.result.log[0].id < log[2].id)
+  })
+
+  it("reads a zone's history across the groups it moved through", async () => {
+    const res = await inject('GET', `/log/zone?search=${zoneName}&exact_match=true&sort_dir=asc`)
+    assert.equal(res.statusCode, 200)
+    const actions = res.result.log.map((e) => e.action)
+    assert.deepEqual([actions[0], actions.at(-1)], ['added', 'deleted'])
+    assert.ok(actions.includes('moved'))
+    assert.ok(res.result.log.every((e) => e.zid === zid))
+
+    const sub = await inject('GET', `/log/zone?gid=${subGid}&search=${zoneName}&exact_match=true`)
+    assert.ok(sub.result.log.length < res.result.log.length)
+  })
+
+  it("reads a zone's record history in the API's field names", async () => {
+    const res = await inject('GET', `/log/zone_record?zid=${zid}&sort_dir=asc`)
+    assert.equal(res.statusCode, 200)
+    const [added] = res.result.log
+    assert.deepEqual(
+      [added.action, added.zrid, added.owner, added.type, added.address],
+      ['added', zrid, `www.${zoneName}.`, 'A', '192.0.2.1'],
+    )
+    assert.deepEqual(
+      res.result.log.map((e) => e.action),
+      ['added', 'modified', 'deleted'],
+    )
+  })
+
+  it("leaves out its users' changes to groups it doesn't cover", async () => {
+    // as a user moved here from group 1 would have left behind
+    await Mysql.execute(
+      `INSERT INTO nt_user_global_log (nt_user_id, timestamp, action, object, object_id, log_entry_id, title)
+        VALUES (?, UNIX_TIMESTAMP(), 'modified', 'group', 1, 0, 'elsewhere')`,
+      [gid],
+    )
+    const res = await inject('GET', `/log?uid=${gid}&limit=1000`)
+    assert.equal(res.statusCode, 200)
+    assert.ok(res.result.log.length > 0)
+    assert.ok(!res.result.log.some((e) => e.title === 'elsewhere'))
+  })
+
+  it("shows nothing of a group or zone it doesn't cover", async () => {
+    const res = await inject('GET', '/log/zone?gid=1')
+    assert.equal(res.statusCode, 200)
+    assert.deepEqual(res.result.log, [])
+    assert.equal((await inject('GET', '/log/zone_record?zid=4294967')).statusCode, 404)
+  })
 })
 
 describe('change history on a file store', { skip: storeType() === 'mysql' }, () => {
+  it('is not served', async () => {
+    server = await init()
+    try {
+      const res = await server.inject({
+        method: 'POST',
+        url: '/session',
+        payload: { username: `${userCase.username}@${groupCase.name}`, password: userCase.password },
+      })
+      const auth = { Authorization: `Bearer ${res.result.session.token}` }
+      const get = await server.inject({ method: 'GET', url: '/log', headers: auth })
+      assert.equal(get.statusCode, 501)
+    } finally {
+      await server.stop()
+    }
+  })
+
   it('is not kept', async () => {
+    assert.equal(Log.kept, false)
     await Log.zone(1, { zone: { id: 1, gid: 1, zone: 'nolog.example.com' } })
     assert.deepEqual(await Log.find('user_global_log'), [])
   })

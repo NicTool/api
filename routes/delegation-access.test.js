@@ -126,6 +126,29 @@ describe(
       assert.equal(res.result.meta.pagination.total, ids.length)
     })
 
+    it('reads the history of only the delegated records of a zone', async () => {
+      for (const [zid, rid] of [
+        [zones.partly, records.partly],
+        [zones.partly, records.partlyOther],
+        [zones.private, records.private],
+      ]) {
+        await Mysql.execute(
+          `INSERT INTO nt_zone_record_log (nt_zone_id, nt_user_id, action, timestamp, nt_zone_record_id,
+            name, ttl, type_id, address) VALUES (?, ?, 'added', UNIX_TIMESTAMP(), ?, 'www', 300, 1, '192.0.2.1')`,
+          [zid, delegate, rid],
+        )
+      }
+      const partly = await inject('GET', `/log/zone_record?zid=${zones.partly}`)
+      assert.equal(partly.statusCode, 200)
+      assert.deepEqual(
+        partly.result.log.map((e) => e.zrid),
+        [records.partly],
+      )
+      const other = await inject('GET', `/log/zone_record?zid=${zones.partly}&id=${records.partlyOther}`)
+      assert.deepEqual(other.result.log, [])
+      assert.equal((await inject('GET', `/log/zone_record?zid=${zones.private}`)).statusCode, 404)
+    })
+
     it('lists every record of a whole zone, and only the delegated ones of another', async () => {
       const whole = await inject('GET', `/zone_record?zid=${zones.whole}`)
       assert.deepEqual(
