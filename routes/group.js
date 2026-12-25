@@ -4,7 +4,8 @@ import Group from '../lib/group/index.js'
 import User from '../lib/user/index.js'
 import Zone from '../lib/zone/index.js'
 import { meta } from '../lib/util.js'
-import { accessFor } from '../lib/access.js'
+import { accessFor, findRow } from '../lib/access.js'
+import Log from '../lib/log/index.js'
 
 async function stillHolds(id) {
   const [zoneCount, userCount, subgroups] = await Promise.all([
@@ -101,6 +102,7 @@ function GroupRoutes(server) {
         const gid = await Group.create(request.payload)
 
         const groups = await Group.get({ id: gid })
+        if (groups[0]) await Log.group(access.uid, { group: groups[0] })
 
         return h
           .response({
@@ -131,9 +133,11 @@ function GroupRoutes(server) {
         await access.requireGroupChange(id, request.payload ?? {})
         const held = request.payload?.deleted ? await stillHolds(id) : undefined
         if (held) return refuseDelete(h, held)
+        const previous = await findRow(Group, id)
         await Group.put({ ...request.payload, id })
 
         const groups = await Group.get({ id })
+        await Log.group(access.uid, async () => ({ group: await findRow(Group, id), previous }))
 
         return h
           .response({
@@ -179,6 +183,7 @@ function GroupRoutes(server) {
         if (held) return refuseDelete(h, held)
 
         await Group.delete({ id: groups[0].id })
+        await Log.group(access.uid, { group: { ...groups[0], deleted: true }, previous: groups[0] })
         delete groups[0].gid
 
         return h

@@ -2,7 +2,8 @@ import validate from '@nictool/validate'
 
 import Nameserver from '../lib/nameserver/index.js'
 import { meta } from '../lib/util.js'
-import { accessFor } from '../lib/access.js'
+import { accessFor, findRow } from '../lib/access.js'
+import Log from '../lib/log/index.js'
 
 function NameserverRoutes(server) {
   server.route([
@@ -55,6 +56,7 @@ function NameserverRoutes(server) {
         const access = await accessFor(request)
         access.requireCreate('nameserver', request.payload.gid)
         const id = await Nameserver.create(request.payload)
+        await Log.nameserver(access.uid, async () => ({ nameserver: await findRow(Nameserver, id) }))
 
         const nameservers = access.visibleNameservers(await Nameserver.get({ id }))
 
@@ -90,6 +92,10 @@ function NameserverRoutes(server) {
         await Nameserver.put({ ...request.payload, id })
 
         const updated = await Nameserver.get({ id })
+        await Log.nameserver(access.uid, async () => ({
+          nameserver: await findRow(Nameserver, id),
+          previous: current,
+        }))
         return h
           .response({ nameserver: updated, meta: { api: meta.api, msg: `the nameserver was updated` } })
           .code(200)
@@ -131,6 +137,8 @@ function NameserverRoutes(server) {
           id: nameservers[0].id,
           deleted: 1,
         })
+        const previous = { ...nameservers[0], deleted: request.query.deleted === true }
+        await Log.nameserver(access.uid, { nameserver: { ...previous, deleted: true }, previous })
 
         return h
           .response({
