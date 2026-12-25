@@ -42,6 +42,15 @@ async function cleanup() {
 
 const as = (who, method, url, payload) => server.inject({ method, url, headers: headers[who], payload })
 const zoneDelegation = (gid, perms = {}) => ({ gid, oid: zones.live, type: 'ZONE', ...perms })
+const everything = {
+  perm_write: true,
+  perm_delete: true,
+  perm_delegate: true,
+  zone_perm_add_records: true,
+  zone_perm_delete_records: true,
+}
+// a POST grants only the permissions it names
+const asking = (payload) => ({ ...everything, ...payload })
 const query = ({ gid, oid, type }) => `/delegation?gid=${gid}&oid=${oid}&type=${type}`
 
 const globalLog = (gid) =>
@@ -113,7 +122,7 @@ describe(
     })
 
     it('refuses what NicTool 2 refuses', async () => {
-      const post = (payload, who = 'owner') => as(who, 'POST', '/delegation', payload)
+      const post = (payload, who = 'owner') => as(who, 'POST', '/delegation', asking(payload))
       assert.equal((await post(zoneDelegation(groups.owns))).statusCode, 400)
       assert.equal((await post(zoneDelegation(groups.deleted))).statusCode, 400)
       assert.equal((await post({ ...zoneDelegation(groups.to), oid: zones.deleted })).statusCode, 400)
@@ -124,7 +133,7 @@ describe(
     })
 
     it("delegates a zone with what the owner's permissions allow, and logs it", async () => {
-      const res = await as('owner', 'POST', '/delegation', zoneDelegation(groups.to))
+      const res = await as('owner', 'POST', '/delegation', asking(zoneDelegation(groups.to)))
       assert.equal(res.statusCode, 201)
       const [delegation] = res.result.delegation
       assert.equal(delegation.group_name, groupName(groups.to))
@@ -133,7 +142,10 @@ describe(
       assert.equal(delegation.zone_perm_add_records, true)
       assert.equal(delegation.zone_perm_delete_records, false, 'the owner may not delete records')
 
-      assert.equal((await as('owner', 'POST', '/delegation', zoneDelegation(groups.to))).statusCode, 409)
+      assert.equal(
+        (await as('owner', 'POST', '/delegation', asking(zoneDelegation(groups.to)))).statusCode,
+        409,
+      )
 
       const [row] = await Mysql.execute('SELECT * FROM nt_delegate_log WHERE nt_group_id = ?', [groups.to])
       assert.equal(row.action, 'delegated')
@@ -189,7 +201,7 @@ describe(
     })
 
     it('passes a delegation on with no more than it holds', async () => {
-      const res = await as('delegate', 'POST', '/delegation', zoneDelegation(groups.onward))
+      const res = await as('delegate', 'POST', '/delegation', asking(zoneDelegation(groups.onward)))
       assert.equal(res.statusCode, 201)
       const [onward] = res.result.delegation
       assert.equal(onward.perm_write, false, 'the delegation it came from was made read-only')
@@ -201,7 +213,10 @@ describe(
       (await as(who, 'GET', `/delegation?type=ZONE&oid=${zones.live}`)).result.delegation
 
     it('shows others only the delegations to their own groups', async () => {
-      assert.equal((await as('owner', 'POST', '/delegation', zoneDelegation(groups.sibling))).statusCode, 201)
+      assert.equal(
+        (await as('owner', 'POST', '/delegation', asking(zoneDelegation(groups.sibling)))).statusCode,
+        201,
+      )
       assert.deepEqual(
         (await delegatedTo('owner')).map((d) => d.gid),
         [groups.to, groups.onward, groups.sibling],
@@ -251,7 +266,7 @@ describe(
 
     it('delegates a record without the zone permissions', async () => {
       const payload = { gid: groups.to, oid: recordId, type: 'ZONERECORD' }
-      const res = await as('owner', 'POST', '/delegation', payload)
+      const res = await as('owner', 'POST', '/delegation', asking(payload))
       assert.equal(res.statusCode, 201)
       const [delegation] = res.result.delegation
       assert.equal(delegation.perm_write, true)
