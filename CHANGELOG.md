@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
+### [3.1.0] - 2026-12-25
+
 - feat(session): repeated wrong passwords from one client are refused #126
 - fix(config): api.json's TLS wins; a .pem without a key is never used #125
 - dep(validate): 1.0.3, so a delegation POST grants only what it names #124
@@ -174,3 +176,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 [3.0.0-alpha.8]: https://github.com/NicTool/api/releases/tag/v3.0.0-alpha.8
 [3.0.4]: https://github.com/NicTool/api/releases/tag/v3.0.4
 [3.0.5]: https://github.com/NicTool/api/releases/tag/v3.0.5
+[3.1.0]: https://github.com/NicTool/api/releases/tag/v3.1.0
