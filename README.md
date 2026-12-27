@@ -17,6 +17,10 @@ cd api
 npm install
 ```
 
+## Upgrade from NicTool 2
+
+NicTool 3 shares its MySQL database with NicTool 2.43, so both can run against it and you can switch back. Upgrade NicTool 2 to 2.43 first, which runs its `sql/upgrade.pl`, then point NicTool 3 at the same database. `sql/upgrade/09_report_deleted_nameservers.sql` lists zones that still name a deleted nameserver, for an admin to fix.
+
 ## Configure
 
 Edit the files in conf.d to reflect your local settings.
