@@ -11,7 +11,9 @@
     "routes",
     "sql",
     "server.js",
-    "!**/*.test.js"
+    "!**/*.test.js",
+    "!lib/*/test",
+    "!sql/my-gha.cnf"
   ],
   "scripts": {
     "clean": "rm -rf coverage node_modules package-lock.json",

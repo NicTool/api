@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
+- change(pack): the published package leaves out test files #130
 - change(sql): upgrade a NicTool 2 database with NicTool 2.43's upgrade.pl #128
 - fix(zone_record): refuse an owner outside the record's zone #129
 - fix(zone_record): a CNAME can't share its name or sit at the zone apex #129
