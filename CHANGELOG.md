@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
+- change(sql): upgrade a NicTool 2 database with NicTool 2.43's upgrade.pl #128
+
 ### [3.1.0] - 2026-12-25
 
 - feat(session): repeated wrong passwords from one client are refused #126
