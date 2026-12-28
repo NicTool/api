@@ -35,10 +35,12 @@ describe('setup routes', () => {
     assert.deepEqual(res.result, { setup: { needed: false } })
   })
 
-  it('POST /setup is refused once users exist', async () => {
+  it('POST /setup is refused once users exist, without logging an error', async () => {
+    const logged = mock.method(console, 'error', () => {})
     const res = await server.inject({ method: 'POST', url: '/setup', payload: admin })
     assert.equal(res.statusCode, 409)
     assert.equal((await User.get({ username: admin.username })).length, 0)
+    assert.equal(logged.mock.callCount(), 0)
   })
 
   it('POST /setup checks the password', async () => {
