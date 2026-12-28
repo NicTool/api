@@ -3,7 +3,7 @@
   "zid": 4096,
   "ttl": 86400,
   "type": "NAPTR",
-  "owner": "cid.urn.arpa.",
+  "owner": "cid.example.com.",
   "order": 100,
   "preference": 10,
   "flags": "",

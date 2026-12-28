@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ### Unreleased
 
 - change(sql): upgrade a NicTool 2 database with NicTool 2.43's upgrade.pl #128
+- fix(zone_record): refuse an owner outside the record's zone #129
+- fix(zone_record): a CNAME can't share its name or sit at the zone apex #129
+- fix(nameserver): a PUT no longer returns keys and logins without write #129
+- fix(store): json and toml store files are created readable only by owner #129
 
 ### [3.1.0] - 2026-12-25
 

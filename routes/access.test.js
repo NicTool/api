@@ -350,11 +350,14 @@ describe('reads', () => {
     const created = await call(below, 'POST', '/nameserver', { ...newNameserver(child), ...settings })
     const [made] = created.result.nameserver
     const removed = await call(below, 'DELETE', `/nameserver/${made.id}`)
+    const restored = await call(below, 'PUT', `/nameserver/${made.id}`, { deleted: false })
     await Nameserver.destroy({ id: made.id })
     await User.put({ id: below.id, inherit_group_permissions: true })
-    assert.deepEqual([created.statusCode, removed.statusCode], [201, 200])
+    assert.deepEqual([created.statusCode, removed.statusCode, restored.statusCode], [201, 200, 200])
     assert.equal(made.transport, undefined)
     assert.equal(removed.result.nameserver[0].transport, undefined)
+    assert.equal(restored.result.nameserver[0].transport, undefined)
+    assert.equal(restored.result.nameserver[0].publisher, undefined)
   })
 
   it('answer for an object out of reach as for a missing one', async () => {
