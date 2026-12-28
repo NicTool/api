@@ -91,7 +91,7 @@ function NameserverRoutes(server) {
 
         await Nameserver.put({ ...request.payload, id })
 
-        const updated = await Nameserver.get({ id })
+        const updated = access.visibleNameservers(await Nameserver.get({ id }))
         await Log.nameserver(access.uid, async () => ({
           nameserver: await findRow(Nameserver, id),
           previous: current,

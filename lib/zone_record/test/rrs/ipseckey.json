@@ -1,7 +1,7 @@
 {
   "id": 4096,
   "zid": 4096,
-  "owner": "38.2.0.192.in-addr.arpa.",
+  "owner": "ipseckey.example.com.",
   "ttl": 86400,
   "type": "IPSECKEY",
   "precedence": 10,
