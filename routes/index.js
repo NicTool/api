@@ -151,7 +151,7 @@ async function setup() {
   })
 
   server.events.on('request', (request, event, tags) => {
-    if (tags.error) {
+    if (tags.error && !isClientError(event.error)) {
       const err = event.error
       const details = err?.details?.map((d) => `${d.path.join('.')}: ${d.message}`).join(', ')
       console.error(
@@ -164,6 +164,14 @@ async function setup() {
     await User.disconnect()
     await Session.disconnect()
   })
+}
+
+// Refusals onPreResponse answers with a 4xx: the client's mistake, not ours.
+const CLIENT_ERROR_CODES = new Set(['ACCESS_REFUSED', 'STORE_INVALID', 'STORE_CONFLICT'])
+
+function isClientError(err) {
+  if (CLIENT_ERROR_CODES.has(err?.code)) return true
+  return Boolean(err?.isBoom && err.output.statusCode < 500)
 }
 
 async function init() {

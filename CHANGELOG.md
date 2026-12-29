@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
+- fix(log): a refused request (400, 403, 409) is no longer logged as an error #131
 - change(pack): the published package leaves out test files #130
 - change(sql): upgrade a NicTool 2 database with NicTool 2.43's upgrade.pl #128
 - fix(zone_record): refuse an owner outside the record's zone #129
