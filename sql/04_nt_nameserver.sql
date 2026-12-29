@@ -77,34 +77,6 @@ VALUES (1,'djbdns','djbdns (tinydns & axfrdns)','cr.yp.to/djbdns.html'),
        (9,'coredns','CoreDNS','coredns.io'),
        (10,'native','NicTool (in-process)','nictool.com');
 
-INSERT INTO nt_nameserver(nt_group_id, name, ttl, description, address,
-  export_type_id, logdir, datadir, export_interval)
-SELECT 1,'ns1.example.com.',86400,'ns east','198.93.97.188','1',
-  '/etc/tinydns-ns1/log/main/','/etc/tinydns-ns1/root/',120
-FROM DUAL WHERE NOT EXISTS
-  (SELECT 1 FROM nt_nameserver WHERE name='ns1.example.com.');
-
-INSERT INTO nt_nameserver(nt_group_id, name, ttl, description, address,
-  export_type_id, logdir, datadir, export_interval)
-SELECT 1,'ns2.example.com.',86400,'ns west','216.133.235.6','1',
-  '/etc/tinydns-ns2/log/main/','/etc/tinydns-ns2/root/',120
-FROM DUAL WHERE NOT EXISTS
-  (SELECT 1 FROM nt_nameserver WHERE name='ns2.example.com.');
-
-INSERT INTO nt_nameserver(nt_group_id, name, ttl, description, address,
-  export_type_id, logdir, datadir, export_interval)
-SELECT 1,'ns3.example.com.',86400,'ns test','127.0.0.1','2',
-  '/var/log','/etc/namedb/master/',120
-FROM DUAL WHERE NOT EXISTS
-  (SELECT 1 FROM nt_nameserver WHERE name='ns3.example.com.');
-
-INSERT INTO nt_nameserver_log(nt_group_id, nt_user_id, action, timestamp, nt_nameserver_id)
-SELECT 1,1,'added',UNIX_TIMESTAMP(),ns.nt_nameserver_id
-FROM nt_nameserver ns
-WHERE ns.name IN ('ns1.example.com.','ns2.example.com.','ns3.example.com.')
-  AND NOT EXISTS (SELECT 1 FROM nt_nameserver_log l
-                  WHERE l.nt_nameserver_id = ns.nt_nameserver_id AND l.action = 'added');
-
 CREATE TABLE IF NOT EXISTS nt_nameserver_export_log(
     nt_nameserver_export_log_id     INT UNSIGNED AUTO_INCREMENT NOT NULL PRIMARY KEY,
     nt_nameserver_id                SMALLINT UNSIGNED NOT NULL,
