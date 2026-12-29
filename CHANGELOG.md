@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
+- fix(zone): GET /zone filters by the id and zone it is given #137
 - fix(zone): renaming a zone moves its records to the new name #134 #135
 - change(sql): a new install starts with no nameservers #133
 - fix(config): a MySQL store given only as a DSN connects to that database #132

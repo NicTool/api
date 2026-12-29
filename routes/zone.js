@@ -32,6 +32,8 @@ function ZoneRoutes(server) {
           limit: Number.isInteger(request.query.limit) ? request.query.limit : 1000,
         }
         if (request.params.id) getArgs.id = parseInt(request.params.id, 10)
+        else if (request.query.id) getArgs.id = request.query.id
+        if (request.query.zone) getArgs.zone = request.query.zone
         if (request.query.gid != null) {
           const gid = Number.isInteger(request.query.gid)
             ? request.query.gid
@@ -56,6 +58,7 @@ function ZoneRoutes(server) {
         const countArgs = {
           deleted,
           ...(getArgs.id ? { id: getArgs.id } : {}),
+          ...(getArgs.zone ? { zone: getArgs.zone } : {}),
           gid: getArgs.gid,
           ...also,
           ...(getArgs.search ? { search: getArgs.search } : {}),
