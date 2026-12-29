@@ -93,6 +93,34 @@ describe('zone routes', () => {
     assert.ok(Array.isArray(res.result.ns))
   })
 
+  it('GET /zone?id= returns only that zone', async () => {
+    const res = await server.inject({
+      method: 'GET',
+      url: `/zone?id=${nsCase.id}`,
+      headers: auth.headers,
+    })
+    assert.equal(res.statusCode, 200)
+    assert.deepEqual(
+      res.result.zone.map((z) => z.id),
+      [nsCase.id],
+    )
+    assert.equal(res.result.meta.pagination.filtered, 1)
+  })
+
+  it('GET /zone?zone= returns only that zone, in any case', async () => {
+    const res = await server.inject({
+      method: 'GET',
+      url: `/zone?zone=${nsCase.zone.toUpperCase()}`,
+      headers: auth.headers,
+    })
+    assert.equal(res.statusCode, 200)
+    assert.deepEqual(
+      res.result.zone.map((z) => z.id),
+      [nsCase.id],
+    )
+    assert.equal(res.result.meta.pagination.filtered, 1)
+  })
+
   it('GET /zone?search=... returns DB matches', async () => {
     const res = await server.inject({
       method: 'GET',
