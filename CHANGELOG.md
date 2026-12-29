@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
+- change(sql): a new install starts with no nameservers #133
 - fix(config): a MySQL store given only as a DSN connects to that database #132
 - fix(log): a refused request (400, 403, 409) is no longer logged as an error #131
 - change(pack): the published package leaves out test files #130
