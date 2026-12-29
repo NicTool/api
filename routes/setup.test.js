@@ -43,6 +43,16 @@ describe('setup routes', () => {
     assert.equal(logged.mock.callCount(), 0)
   })
 
+  it('a server fault is still logged', async () => {
+    const logged = mock.method(console, 'error', () => {})
+    mock.method(User, 'count', async () => {
+      throw new Error('store unreachable')
+    })
+    const res = await server.inject({ method: 'GET', url: '/setup' })
+    assert.equal(res.statusCode, 500)
+    assert.ok(logged.mock.calls.some((c) => /store unreachable/.test(c.arguments.join(' '))))
+  })
+
   it('POST /setup checks the password', async () => {
     mock.method(User, 'count', async () => 0)
     const payload = { ...admin, password: 'short' }
