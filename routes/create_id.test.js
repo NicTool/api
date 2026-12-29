@@ -16,6 +16,7 @@ import userCase from './test/user.json' with { type: 'json' }
 import zoneCase from './test/zone.json' with { type: 'json' }
 
 const chosenId = 65001
+const recordId = 65002
 let server
 const auth = { headers: {} }
 
@@ -55,8 +56,26 @@ const cases = [
   ],
 ]
 
+const record = {
+  id: recordId,
+  zid: zoneCase.id,
+  owner: `put-id.${zoneCase.zone}.`,
+  ttl: 300,
+  type: 'A',
+  address: '203.0.113.112',
+}
+
+const updates = [
+  ['group', groupCase.id, { name: groupCase.name }],
+  ['nameserver', nameserverCase.id, { description: 'put-id' }],
+  ['user', userCase.id, { first_name: 'Put' }],
+  ['zone', zoneCase.id, { description: 'put-id' }],
+  ['zone_record', recordId, { ttl: 600 }],
+]
+
 before(async () => {
   const fixture = { ifExists: 'return' }
+  await ZoneRecord.destroy({ id: recordId })
   await ZoneRecord.destroy({ id: chosenId })
   await Zone.destroy({ id: chosenId })
   await User.destroy({ id: chosenId })
@@ -66,6 +85,8 @@ before(async () => {
   await Group.create(groupCase, fixture)
   await User.create(userCase, fixture)
   await Zone.create(zoneCase, fixture)
+  await Nameserver.create(nameserverCase, fixture)
+  await ZoneRecord.create(record)
   server = await init()
 
   const res = await server.inject({
@@ -81,6 +102,7 @@ before(async () => {
 })
 
 after(async () => {
+  await ZoneRecord.destroy({ id: recordId })
   await ZoneRecord.destroy({ id: chosenId })
   await Zone.destroy({ id: chosenId })
   await User.destroy({ id: chosenId })
@@ -98,6 +120,22 @@ describe('caller-supplied create ids', () => {
         url: `/${entity}`,
         headers: auth.headers,
         payload,
+      })
+
+      assert.equal(res.statusCode, 400)
+      assert.match(res.result.message, /"id" is not allowed/)
+    })
+  }
+})
+
+describe('caller-supplied ids on update', () => {
+  for (const [entity, id, changes] of updates) {
+    it(`rejects an id in the body of PUT /${entity}/{id}`, async () => {
+      const res = await server.inject({
+        method: 'PUT',
+        url: `/${entity}/${id}`,
+        headers: auth.headers,
+        payload: { ...changes, id: chosenId },
       })
 
       assert.equal(res.statusCode, 400)
