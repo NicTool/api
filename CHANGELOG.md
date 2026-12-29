@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Unreleased
 
-- fix(zone): refuse a rename that would leave records outside the zone #134
+- fix(zone): renaming a zone moves its records to the new name #134 #135
 - change(sql): a new install starts with no nameservers #133
 - fix(config): a MySQL store given only as a DSN connects to that database #132
 - fix(log): a refused request (400, 403, 409) is no longer logged as an error #131
